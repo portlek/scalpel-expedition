@@ -1,0 +1,11 @@
+{
+  "manifestVersion": 1,
+  "id": "scalpel-expedition",
+  "version": "0.1.0",
+  "name": "Rune Price Checker",
+  "description": "poe.ninja prices next to each reward on the Runeshape Combinations screen",
+  "author": "portlek",
+  "homepage": "https://github.com/portlek/scalpel-expedition",
+  "scalpelMinVersion": ">=1.0.7",
+  "poeVersions": [2]
+}
