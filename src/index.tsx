@@ -3,11 +3,11 @@ import { createRoot } from 'react-dom/client'
 import { mountOverlay } from './overlay'
 import { Panel } from './Panel'
 
-/** A price tag with a rune on it. */
+/** A runestone with a rune cut into it (the mask lets the background show through). */
 export const ICON =
-  '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">' +
-  '<path d="M18 5h21a4 4 0 0 1 4 4v30a4 4 0 0 1-4 4H18L5 24z"/><circle cx="14" cy="24" r="2" fill="currentColor" stroke="none"/>' +
-  '<path d="M31 13v22M31 22l-7-7M31 22l7-7"/></svg>'
+  '<svg viewBox="0 0 48 48"><defs><mask id="rpc-rune"><rect width="48" height="48" fill="#fff"/>' +
+  '<path d="M24 11v26M24 22l-8-8M24 22l8-8" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></mask></defs>' +
+  '<path d="M9 12c0-6 6-9 15-9s15 3 15 9v31H9z" fill="currentColor" mask="url(#rpc-rune)"/></svg>'
 
 export default function activate(ctx: ScalpelPluginContext): void {
   ctx.registerTab({
