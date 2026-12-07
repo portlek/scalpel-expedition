@@ -4,7 +4,9 @@ A [Scalpel](https://github.com/scalpelpoe/scalpel) plugin for Path of Exile 2 th
 
 Press the hotkey while the list is open:
 
-![Example](docs/example.v1.png)
+![Example](docs/example.v2.png)
+
+<sub>Drawn by the plugin's own code on a test screenshot, with a saved Runes of Aldur price snapshot.</sub>
 
 - Each label is the **total** for the row: the stack size ("6x") times the price of one item. The smaller number after it is the price of one item.
 - The league the prices are for (the league selected in Scalpel) is written above the first label: if it is not the league you play, change it in Scalpel.

@@ -1,6 +1,7 @@
 /**
  * End-to-end check on saved Runeshape Combinations screenshots: row finding,
- * tesseract OCR and price matching against a saved poe.ninja snapshot.
+ * tesseract OCR and price matching against a saved poe.ninja snapshot (Runes
+ * of Aldur, so the drawn labels carry that league).
  * DUMP=1 saves every crop sent to tesseract in test-output/ocr/.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -79,7 +80,7 @@ describe('screenshots', () => {
       writeFileSync(`test-output/${name}.log`, readings.map((r, i) => `${JSON.stringify(r.text)} -> ${got[i]}`).join('\n'))
       // The overlay's labels drawn on the screenshot, to look at.
       const { labels } = priceLabels(readings, book, DEFAULT_CONFIG)
-      const svg = renderSvg(labels, img.width, img.height, roughMeasure, 'Forbidden Rites')
+      const svg = renderSvg(labels, img.width, img.height, roughMeasure, 'Runes of Aldur')
       await sharp(`testdata/${name}.png`).composite([{ input: Buffer.from(svg), top: 0, left: 0 }]).png().toFile(`test-output/${name}.png`)
       expect(got).toEqual(expected)
     }, 60_000)
