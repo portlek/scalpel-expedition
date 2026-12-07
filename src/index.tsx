@@ -3,11 +3,11 @@ import { createRoot } from 'react-dom/client'
 import { mountOverlay } from './overlay'
 import { Panel } from './Panel'
 
-/** A runestone with a rune cut into it (the mask lets the background show through). */
+/** An Expedition banner: a swirl cut out of a solid square (the mask lets the background show through). */
 export const ICON =
-  '<svg viewBox="0 0 48 48"><defs><mask id="rpc-rune"><rect width="48" height="48" fill="#fff"/>' +
-  '<path d="M24 11v26M24 22l-8-8M24 22l8-8" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></mask></defs>' +
-  '<path d="M9 12c0-6 6-9 15-9s15 3 15 9v31H9z" fill="currentColor" mask="url(#rpc-rune)"/></svg>'
+  '<svg viewBox="0 0 48 48"><defs><mask id="rpc-swirl"><rect width="48" height="48" fill="#fff"/>' +
+  '<g fill="none" stroke="#000" stroke-width="3.6" stroke-linecap="round"><circle cx="24" cy="24" r="3.8"/><path d="M24 18.5Q26.5 10 35.5 10.5" transform="rotate(0 24 24)"/><path d="M24 18.5Q26.5 10 35.5 10.5" transform="rotate(72 24 24)"/><path d="M24 18.5Q26.5 10 35.5 10.5" transform="rotate(144 24 24)"/><path d="M24 18.5Q26.5 10 35.5 10.5" transform="rotate(216 24 24)"/><path d="M24 18.5Q26.5 10 35.5 10.5" transform="rotate(288 24 24)"/></g>' +
+  '</mask></defs><rect x="3" y="3" width="42" height="42" rx="8" fill="currentColor" mask="url(#rpc-swirl)"/></svg>'
 
 export default function activate(ctx: ScalpelPluginContext): void {
   ctx.registerTab({
