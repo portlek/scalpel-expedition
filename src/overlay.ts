@@ -4,12 +4,13 @@ import type { GameCapture, ScalpelPluginContext } from '@scalpelpoe/plugin-sdk'
 import { createWorker } from 'tesseract.js'
 import { readRewards } from './analyze'
 import type { RgbaImage } from './image'
-import { canvasMeasure, type Label, priceLabels, renderSvg } from './labels'
+import { canvasMeasure, type Label, matchedNames, priceLabels, renderSvg } from './labels'
 import { type Ocr, ocrPool, tesseractOcr } from './ocr'
 import { priceBook } from './prices'
 import { findRows } from './rows'
 import { loadConfig, STORAGE_LAST_LOG } from './settings'
 import { grabGameFrame } from './stream'
+import { busiestPairs } from './volume'
 
 /** Host APIs newer than the published SDK types (present in Scalpel 1.0.7). */
 type HostExtras = { onOverlayVisibility?: (handler: (visible: boolean) => void) => () => void }
@@ -127,7 +128,9 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
       const tOcr = performance.now()
       const readings = await readRewards(img, ocr)
       const book = priceBook(snap.prices, ctx.getPoeVersion())
-      const { labels, log } = priceLabels(readings, book, cfg)
+      // 'auto' shows each item in the currency it trades in most.
+      const busiest = cfg.currency === 'auto' ? await busiestPairs(matchedNames(readings, book)) : undefined
+      const { labels, log } = priceLabels(readings, book, cfg, busiest)
       const tEnd = performance.now()
       if (id !== run) return
       show(renderSvg(labels, frame.width, frame.height, measure), frame)

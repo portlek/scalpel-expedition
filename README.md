@@ -16,7 +16,7 @@ Press the hotkey again (or Esc) to hide the prices.
 Everything is in the plugin's **Runes** tab in Scalpel:
 
 - **Hotkey:** click the field and press a key to bind the overlay (the same binding as **Toggle Rune Price Checker** in Settings → Macros).
-- **Currency:** Exalted Orb, Chaos Orb, Divine Orb, or **Auto** (divines for rewards worth a divine or more, exalted orbs for the rest).
+- **Currency:** Exalted Orb, Chaos Orb, Divine Orb, or **Auto** (the default): each reward in the currency it trades in most on poe.ninja's exchange (highest volume), at that pair's own rate. If the volume data cannot be loaded, Auto shows divines for rewards worth a divine or more and exalted orbs for the rest.
 - **Show the price of one item** and **Highlight the most valuable reward** can be turned off.
 - **Last reading** (developer mode only): what the last overlay run read and matched, for troubleshooting.
 

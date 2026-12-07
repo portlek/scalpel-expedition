@@ -7,7 +7,7 @@ export type Currency = (typeof CURRENCIES)[number]
 export type Unit = Exclude<Currency, 'auto'>
 
 export const CURRENCY_LABEL: Record<Currency, string> = {
-  auto: 'Auto (divine from 1 div, else exalted)',
+  auto: 'Auto (the currency each item trades in most)',
   exalted: 'Exalted Orb',
   chaos: 'Chaos Orb',
   divine: 'Divine Orb',

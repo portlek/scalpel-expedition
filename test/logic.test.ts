@@ -2,7 +2,11 @@ import { readFileSync } from 'node:fs'
 import type { PriceEntry } from '@scalpelpoe/plugin-sdk'
 import { describe, expect, it } from 'vitest'
 import { parseReward } from '../src/parse'
+import type { Reading } from '../src/analyze'
+import { priceLabels } from '../src/labels'
 import { convert, formatAmount, priceBook } from '../src/prices'
+import { DEFAULT_CONFIG } from '../src/settings'
+import { busiestPair, type Pair } from '../src/volume'
 
 const entries = (JSON.parse(readFileSync('testdata/prices.json', 'utf-8')) as { entries: PriceEntry[] }).entries
 
@@ -65,5 +69,40 @@ describe('formatAmount', () => {
     expect(formatAmount(5)).toBe('5')
     expect(formatAmount(0.4249)).toBe('0.42')
     expect(formatAmount(0.001)).toBe('<0.01')
+  })
+})
+
+/** poe.ninja exchange details of Blacksmith's Whetstone, 2026-12-07. */
+const WHETSTONE_PAIRS: Pair[] = [
+  { currency: 'divine', rate: 0.01212, volumePerHour: 0.6667 },
+  { currency: 'exalted', rate: 4.24, volumePerHour: 0.4257 },
+  { currency: 'chaos', rate: 0.6667, volumePerHour: 1.96 },
+]
+
+describe('auto currency by volume', () => {
+  const book = priceBook(entries, 2)
+  const row = { x0: 0, y0: 0, x1: 10, y1: 10, textX0: 0 }
+  const reading = (text: string, stack: number, name: string): Reading => ({ row, text, reward: { stack, name } })
+  const readings = [reading('6x Whetstone', 6, "Blacksmith's Whetstone"), reading('4x Etcher', 4, "Arcanist's Etcher")]
+
+  it('picks the pair with the highest volume', () => {
+    expect(busiestPair(WHETSTONE_PAIRS)?.currency).toBe('chaos')
+    expect(busiestPair([{ currency: 'mirror', rate: 1, volumePerHour: 99 }])).toBeNull()
+    expect(busiestPair([])).toBeNull()
+  })
+
+  it("prices an item at its busiest pair's rate", () => {
+    const busiest = new Map([["Blacksmith's Whetstone", busiestPair(WHETSTONE_PAIRS)]])
+    const { labels } = priceLabels(readings, book, DEFAULT_CONFIG, busiest)
+    expect(labels[0].text).toBe('4 c') // 6 x 0.6667
+    expect(labels[0].sub).toBe('0.67 ea')
+    // No volume data: the plain auto rule (exalted below one divine).
+    expect(labels[1].text).toMatch(/ ex$/)
+  })
+
+  it('ignores volume when a currency is chosen', () => {
+    const busiest = new Map([["Blacksmith's Whetstone", busiestPair(WHETSTONE_PAIRS)]])
+    const { labels } = priceLabels(readings, book, { ...DEFAULT_CONFIG, currency: 'exalted' }, busiest)
+    expect(labels[0].text).toMatch(/ ex$/)
   })
 })

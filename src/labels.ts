@@ -1,9 +1,10 @@
 /** What to draw next to each reward row, and drawing it as SVG. */
 
 import type { Reading } from './analyze'
-import { convert, formatAmount, type PriceBook, UNIT_SHORT } from './prices'
+import { convert, formatAmount, type PriceBook, type Unit, UNIT_SHORT } from './prices'
 import type { Row } from './rows'
 import type { Config } from './settings'
+import type { Pair } from './volume'
 
 export type Tone = 'best' | 'normal' | 'unknown' | 'pending'
 
@@ -23,30 +24,57 @@ export const TONE_COLOR: Record<Tone, string> = {
   pending: '#8a8f98',
 }
 
-/** One label per reading: the stack's total in the chosen currency. */
-export function priceLabels(readings: Reading[], book: PriceBook, cfg: Config): { labels: Label[]; log: string[] } {
+/** The poe.ninja names the readings match, to look up their trade volume. */
+export function matchedNames(readings: Reading[], book: PriceBook): string[] {
+  return readings.flatMap((r) => {
+    const m = r.reward && book.find(r.reward.name)
+    return m ? [m.name] : []
+  })
+}
+
+/** One label per reading: the stack's total in the chosen currency. With
+ *  'auto', an item whose busiest currency pair is known (`busiest`, by
+ *  poe.ninja name) is priced at that pair's own rate, in that currency. */
+export function priceLabels(
+  readings: Reading[],
+  book: PriceBook,
+  cfg: Config,
+  busiest: ReadonlyMap<string, (Pair & { currency: Unit }) | null> = new Map(),
+): { labels: Label[]; log: string[] } {
   const log: string[] = []
   const totals = readings.map((r) => {
     const m = r.reward && book.find(r.reward.name)
-    log.push(`${JSON.stringify(r.text)} -> ${r.reward && m ? `${r.reward.stack}x ${m.name} @ ${m.value.toFixed(3)} ${book.base}` : 'no match'}`)
-    return r.reward && m ? { unit: m.value, total: m.value * r.reward.stack, stack: r.reward.stack } : null
+    if (!r.reward || !m) {
+      log.push(`${JSON.stringify(r.text)} -> no match`)
+      return null
+    }
+    const pair = cfg.currency === 'auto' ? busiest.get(m.name) : null
+    log.push(
+      `${JSON.stringify(r.text)} -> ${r.reward.stack}x ${m.name} @ ${m.value.toFixed(3)} ${book.base}` +
+        (pair ? `, busiest pair ${pair.currency} @ ${pair.rate} (${pair.volumePerHour.toFixed(2)}/h)` : ''),
+    )
+    return { unit: m.value, total: m.value * r.reward.stack, stack: r.reward.stack, pair }
   })
   const best = Math.max(0, ...totals.map((t) => t?.total ?? 0))
   const priced = totals.filter(Boolean).length
   const labels = readings.map((r, i): Label => {
     const t = totals[i]
     if (!t) return { row: r.row, text: '???', tone: 'unknown' }
-    const total = convert(book, t.total, cfg.currency)
+    // Amount of one item and its unit.
+    let each: { amount: number; unit: Unit }
+    if (t.pair) each = { amount: t.pair.rate, unit: t.pair.currency }
+    else {
+      // The total picks the unit ('auto' looks at the total), one item follows it.
+      const total = convert(book, t.total, cfg.currency)
+      each = { amount: total.amount / t.stack, unit: total.unit }
+    }
     const label: Label = {
       row: r.row,
-      text: `${formatAmount(total.amount)} ${UNIT_SHORT[total.unit]}`,
+      text: `${formatAmount(each.amount * t.stack)} ${UNIT_SHORT[each.unit]}`,
+      // Rewards are compared in one currency, whatever each label shows.
       tone: cfg.highlightBest && priced > 1 && t.total === best ? 'best' : 'normal',
     }
-    if (cfg.showUnit && t.stack > 1) {
-      // The unit price in the same currency as the total, so they compare.
-      const each = t.unit / (book.rates[total.unit] ?? 1)
-      label.sub = `${formatAmount(each)} ea`
-    }
+    if (cfg.showUnit && t.stack > 1) label.sub = `${formatAmount(each.amount)} ea`
     return label
   })
   return { labels, log }
