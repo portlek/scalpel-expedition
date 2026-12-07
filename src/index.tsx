@@ -3,10 +3,11 @@ import { createRoot } from 'react-dom/client'
 import { mountOverlay } from './overlay'
 import { Panel } from './Panel'
 
-/** A rune stone with a price tag. */
+/** A price tag with a rune on it. */
 export const ICON =
   '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">' +
-  '<path d="M14 6h16l8 10v22l-8 4H14l-8-4V16z"/><path d="M22 14v20M16 20l6 6 6-6"/></svg>'
+  '<path d="M18 5h21a4 4 0 0 1 4 4v30a4 4 0 0 1-4 4H18L5 24z"/><circle cx="14" cy="24" r="2" fill="currentColor" stroke="none"/>' +
+  '<path d="M31 13v22M31 22l-7-7M31 22l7-7"/></svg>'
 
 export default function activate(ctx: ScalpelPluginContext): void {
   ctx.registerTab({
