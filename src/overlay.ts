@@ -133,7 +133,7 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
       const { labels, log } = priceLabels(readings, book, cfg, busiest)
       const tEnd = performance.now()
       if (id !== run) return
-      show(renderSvg(labels, frame.width, frame.height, measure), frame)
+      show(renderSvg(labels, frame.width, frame.height, measure, ctx.getLeague()), frame)
       const ms = (from: number, to: number) => `${Math.round(to - from)} ms`
       log.unshift(
         `league ${ctx.getLeague()}, ${snap.prices.length} prices` +

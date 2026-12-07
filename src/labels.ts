@@ -34,7 +34,7 @@ export function matchedNames(readings: Reading[], book: PriceBook): string[] {
 
 /** One label per reading: the stack's total in the chosen currency. With
  *  'auto', an item whose busiest currency pair is known (`busiest`, by
- *  poe.ninja name) is priced at that pair's own rate, in that currency. */
+ *  poe.ninja name) is shown in that pair's currency. */
 export function priceLabels(
   readings: Reading[],
   book: PriceBook,
@@ -60,9 +60,12 @@ export function priceLabels(
   const labels = readings.map((r, i): Label => {
     const t = totals[i]
     if (!t) return { row: r.row, text: '???', tone: 'unknown' }
-    // Amount of one item and its unit.
+    // Amount of one item and its unit. The busiest pair only picks the unit:
+    // a pair's own rate rests on a few trades and can be far off poe.ninja's
+    // value (Thaumaturgic Flux at 0.5 div against a 0.08 div value).
     let each: { amount: number; unit: Unit }
-    if (t.pair) each = { amount: t.pair.rate, unit: t.pair.currency }
+    const pairRate = t.pair && book.rates[t.pair.currency]
+    if (t.pair && pairRate) each = { amount: t.unit / pairRate, unit: t.pair.currency }
     else {
       // The total picks the unit ('auto' looks at the total), one item follows it.
       const total = convert(book, t.total, cfg.currency)
@@ -100,10 +103,19 @@ const FONT = "'Segoe UI', Arial, sans-serif"
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 /** The labels as an SVG over a `width` x `height` frame (frame px). The label
- *  size follows the row height; the gap to the plate follows `height`. */
-export function renderSvg(labels: Label[], width: number, height: number, measure: Measure): string {
+ *  size follows the row height; the gap to the plate follows `height`.
+ *  `caption` (the league) goes in small print above the first label. */
+export function renderSvg(labels: Label[], width: number, height: number, measure: Measure, caption?: string): string {
   const parts: string[] = []
   const gapX = Math.round(height * 0.045)
+  if (caption && labels.length) {
+    const first = labels[0].row
+    const size = Math.max(10, Math.round((first.y1 - first.y0) * 0.26))
+    parts.push(
+      `<text x="${first.x1 + gapX}" y="${first.y0 - Math.round(size * 0.5)}" font-family="${FONT}" font-size="${size}" fill="#9aa0a8" ` +
+        `stroke="rgba(0,0,0,0.85)" stroke-width="${Math.max(2, Math.round(size / 4))}" paint-order="stroke">${esc(caption)}</text>`,
+    )
+  }
   for (const l of labels) {
     const rowH = l.row.y1 - l.row.y0
     const size = Math.max(11, Math.round(rowH * 0.36))

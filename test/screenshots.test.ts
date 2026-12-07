@@ -79,7 +79,7 @@ describe('screenshots', () => {
       writeFileSync(`test-output/${name}.log`, readings.map((r, i) => `${JSON.stringify(r.text)} -> ${got[i]}`).join('\n'))
       // The overlay's labels drawn on the screenshot, to look at.
       const { labels } = priceLabels(readings, book, DEFAULT_CONFIG)
-      const svg = renderSvg(labels, img.width, img.height, roughMeasure)
+      const svg = renderSvg(labels, img.width, img.height, roughMeasure, 'Forbidden Rites')
       await sharp(`testdata/${name}.png`).composite([{ input: Buffer.from(svg), top: 0, left: 0 }]).png().toFile(`test-output/${name}.png`)
       expect(got).toEqual(expected)
     }, 60_000)

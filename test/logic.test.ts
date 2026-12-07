@@ -91,11 +91,12 @@ describe('auto currency by volume', () => {
     expect(busiestPair([])).toBeNull()
   })
 
-  it("prices an item at its busiest pair's rate", () => {
+  it("shows an item in its busiest pair's currency, at poe.ninja's value", () => {
     const busiest = new Map([["Blacksmith's Whetstone", busiestPair(WHETSTONE_PAIRS)]])
     const { labels } = priceLabels(readings, book, DEFAULT_CONFIG, busiest)
-    expect(labels[0].text).toBe('4 c') // 6 x 0.6667
-    expect(labels[0].sub).toBe('0.67 ea')
+    // 5.82 ex each / 92.03 ex per chaos, not the chaos pair's own 0.6667.
+    expect(labels[0].text).toBe('0.38 c')
+    expect(labels[0].sub).toBe('0.06 ea')
     // No volume data: the plain auto rule (exalted below one divine).
     expect(labels[1].text).toMatch(/ ex$/)
   })

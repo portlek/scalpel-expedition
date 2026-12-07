@@ -103,7 +103,7 @@ function HotkeyBox({ ctx }: { ctx: ScalpelPluginContext }) {
 // --- Display ----------------------------------------------------------------
 
 const CURRENCY_TEXT: Record<Currency, string> = {
-  auto: "Each reward in the currency it trades in most on poe.ninja (highest volume), at that pair's rate. Without volume data: divines from one divine up, else exalted orbs.",
+  auto: "Each reward in the currency it trades in most on poe.ninja (highest volume), valued at poe.ninja's price. Without volume data: divines from one divine up, else exalted orbs.",
   exalted: 'Every price in exalted orbs.',
   chaos: 'Every price in chaos orbs.',
   divine: 'Every price in divine orbs.',

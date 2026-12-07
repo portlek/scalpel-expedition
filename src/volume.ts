@@ -15,7 +15,7 @@ import { type Unit, UNIT_SHORT } from './prices'
 export interface Pair {
   /** poe.ninja's currency id: 'divine', 'exalted', 'chaos'. */
   currency: string
-  /** How many of `currency` one item trades for. */
+  /** How many of `currency` one item trades for, on this pair alone. */
   rate: number
   volumePerHour: number
 }
