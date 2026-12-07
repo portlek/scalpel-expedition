@@ -18,6 +18,15 @@ import { DEFAULT_CONFIG } from '../src/settings'
 
 /** Expected rewards, top to bottom, as "stack x poe.ninja name". */
 const CASES: Record<string, string[]> = {
+  // In-game 2026-12-07, cropped: taller rows carry their icons above the text.
+  'runeshape2-crop': [
+    '3x Greater Regal Orb',
+    '3x Greater Chaos Orb',
+    '3x Greater Exalted Orb',
+    '1x Greater Chaos Orb',
+    '1x Greater Exalted Orb',
+    '1x Greater Regal Orb',
+  ],
   runeshape1: [
     "6x Blacksmith's Whetstone",
     "6x Arcanist's Etcher",
@@ -53,7 +62,24 @@ afterAll(async () => {
   await Promise.all(workers.map((w) => w.terminate()))
 })
 
+/** Crops are pasted where the list sits on a full frame: [frame w, h, x, y]. */
+const PLACE: Record<string, [number, number, number, number]> = {
+  'runeshape2-crop': [2560, 1440, 484, 177],
+}
+
 async function load(name: string): Promise<RgbaImage> {
+  const img = await loadFile(name)
+  const place = PLACE[name]
+  if (!place) return img
+  const [W, H, ox, oy] = place
+  const data = new Uint8ClampedArray(W * H * 4)
+  for (let y = 0; y < img.height; y++) {
+    data.set(img.data.subarray(y * img.width * 4, (y + 1) * img.width * 4), ((y + oy) * W + ox) * 4)
+  }
+  return { width: W, height: H, data }
+}
+
+async function loadFile(name: string): Promise<RgbaImage> {
   const file = ['png', 'webp'].map((ext) => `testdata/${name}.${ext}`).find((f) => {
     try {
       readFileSync(f)
@@ -77,11 +103,23 @@ describe('screenshots', () => {
         return r.reward && m ? `${r.reward.stack}x ${m.name}` : `?? ${r.text}`
       })
       mkdirSync('test-output', { recursive: true })
-      writeFileSync(`test-output/${name}.log`, readings.map((r, i) => `${JSON.stringify(r.text)} -> ${got[i]}`).join('\n'))
+      writeFileSync(
+        `test-output/${name}.log`,
+        readings.map((r, i) => `${JSON.stringify(r.text)} -> ${got[i]}  row y ${r.row.y0}-${r.row.y1}, text y ${r.row.textY0}-${r.row.textY1}`).join('\n'),
+      )
+      // The text line sits inside its plate.
+      for (const r of readings) {
+        expect(r.row.textY0).toBeGreaterThanOrEqual(r.row.y0)
+        expect(r.row.textY1).toBeLessThanOrEqual(r.row.y1)
+      }
       // The overlay's labels drawn on the screenshot, to look at.
       const { labels } = priceLabels(readings, book, DEFAULT_CONFIG)
       const svg = renderSvg(labels, img.width, img.height, roughMeasure, 'Runes of Aldur')
-      await sharp(`testdata/${name}.png`).composite([{ input: Buffer.from(svg), top: 0, left: 0 }]).png().toFile(`test-output/${name}.png`)
+      const raw = { raw: { width: img.width, height: img.height, channels: 4 as const } }
+      await sharp(Buffer.from(img.data.buffer, img.data.byteOffset, img.data.byteLength), raw)
+        .composite([{ input: Buffer.from(svg), top: 0, left: 0 }])
+        .png()
+        .toFile(`test-output/${name}.png`)
       expect(got).toEqual(expected)
     }, 60_000)
   }

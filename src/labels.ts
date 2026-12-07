@@ -102,31 +102,36 @@ const FONT = "'Segoe UI', Arial, sans-serif"
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-/** The labels as an SVG over a `width` x `height` frame (frame px). The label
- *  size follows the row height; the gap to the plate follows `height`.
- *  `caption` (the league) goes in small print above the first label. */
+/** Label font size in frame px: one size for every row, from the frame
+ *  height (the game UI scales with it), so taller rows do not get bigger labels. */
+export function labelSize(height: number): number {
+  return Math.max(11, Math.round(height * 0.015))
+}
+
+/** The labels as an SVG over a `width` x `height` frame (frame px). Each label
+ *  sits right of its plate, centred on the row's text line. `caption` (the
+ *  league) goes in small print above the first label. */
 export function renderSvg(labels: Label[], width: number, height: number, measure: Measure, caption?: string): string {
   const parts: string[] = []
   const gapX = Math.round(height * 0.045)
+  const size = labelSize(height)
+  const subSize = Math.round(size * 0.78)
+  const padX = Math.round(size * 0.55)
+  const boxH = Math.round(size * 1.7)
+  const top = (l: Label) => Math.round((l.row.textY0 + l.row.textY1) / 2 - boxH / 2)
   if (caption && labels.length) {
-    const first = labels[0].row
-    const size = Math.max(10, Math.round((first.y1 - first.y0) * 0.26))
+    const capSize = Math.max(10, Math.round(size * 0.72))
     parts.push(
-      `<text x="${first.x1 + gapX}" y="${first.y0 - Math.round(size * 0.5)}" font-family="${FONT}" font-size="${size}" fill="#9aa0a8" ` +
-        `stroke="rgba(0,0,0,0.85)" stroke-width="${Math.max(2, Math.round(size / 4))}" paint-order="stroke">${esc(caption)}</text>`,
+      `<text x="${labels[0].row.x1 + gapX}" y="${top(labels[0]) - Math.round(capSize * 0.45)}" font-family="${FONT}" font-size="${capSize}" fill="#9aa0a8" ` +
+        `stroke="rgba(0,0,0,0.85)" stroke-width="${Math.max(2, Math.round(capSize / 4))}" paint-order="stroke">${esc(caption)}</text>`,
     )
   }
   for (const l of labels) {
-    const rowH = l.row.y1 - l.row.y0
-    const size = Math.max(11, Math.round(rowH * 0.36))
-    const subSize = Math.round(size * 0.78)
-    const padX = Math.round(size * 0.55)
-    const boxH = Math.round(size * 1.7)
     const mainW = measure(l.text, size, true)
     const subW = l.sub ? measure(l.sub, subSize, false) + size * 0.5 : 0
     const w = Math.round(mainW + subW + padX * 2)
     const x = l.row.x1 + gapX
-    const y = Math.round((l.row.y0 + l.row.y1) / 2 - boxH / 2)
+    const y = top(l)
     const color = TONE_COLOR[l.tone]
     const base = y + boxH / 2 + size * 0.35
     parts.push(

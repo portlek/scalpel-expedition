@@ -18,12 +18,12 @@ const TARGET_ROW_H = 64
 
 /** The text part of a row, ready for OCR. */
 export function rowCrop(img: RgbaImage, row: Row): RgbaImage {
-  const h = row.y1 - row.y0
   const pad = Math.round(img.height * 0.008)
   const x0 = Math.max(row.x0, row.textX0 - pad)
   const x1 = row.x1 - Math.round(img.height * 0.004)
-  const y0 = row.y0 + Math.round(h * 0.12)
-  const y1 = row.y1 - Math.round(h * 0.12)
+  // The text line with a margin, inside the plate.
+  const y0 = Math.max(row.y0, row.textY0 - pad)
+  const y1 = Math.min(row.y1, row.textY1 + pad)
   const part = ocrPrep(crop(img, x0, y0, x1 - x0, y1 - y0))
   const k = Math.min(3, Math.max(1, TARGET_ROW_H / part.height))
   return k > 1.05 ? resize(part, Math.round(part.width * k), Math.round(part.height * k)) : part

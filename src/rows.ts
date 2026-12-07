@@ -17,6 +17,10 @@ export interface Row {
   y1: number
   /** Left edge of the reward text (the text is right aligned on the plate). */
   textX0: number
+  /** The text line's top and bottom (exclusive). Taller rows carry their
+   *  icons above the text, so the text is not centred on the plate. */
+  textY0: number
+  textY1: number
 }
 
 /** Plates are a light beige; the page around them is the same hue, darker. */
@@ -92,7 +96,9 @@ export function findRows(img: RgbaImage): Row[] {
     if (h < minH || h > maxH) continue
     const x0 = median(b.runs.map((r) => r[0]))
     const x1 = median(b.runs.map((r) => r[1]))
-    rows.push({ x0, y0: b.y0, x1, y1: b.y1, textX0: textStart(img, x0, b.y0, x1, b.y1) })
+    const textX0 = textStart(img, x0, b.y0, x1, b.y1)
+    const [textY0, textY1] = textLine(img, textX0, x1, b.y0, b.y1)
+    rows.push({ x0, y0: b.y0, x1, y1: b.y1, textX0, textY0, textY1 })
   }
 
   // Rows of one list share their right edge (icons hide part of the left
@@ -138,4 +144,41 @@ function textStart(img: RgbaImage, x0: number, y0: number, x1: number, y1: numbe
     } else if (++blank > split) break
   }
   return x0 + left
+}
+
+/** The text line's vertical extent: the lowest run of image rows with ink
+ *  between `textX0` and the plate's right frame, allowing the small gaps of
+ *  i-dots and apostrophes. Falls back to the whole plate. */
+function textLine(img: RgbaImage, textX0: number, x1: number, y0: number, y1: number): [number, number] {
+  const { data, width } = img
+  const H = img.height
+  const xb = x1 - Math.round(H * 0.006)
+  const join = Math.max(2, Math.round(H * 0.005))
+  const minH = Math.round(H * 0.008)
+  const ink: boolean[] = []
+  for (let y = y0 + 2; y < y1 - 2; y++) {
+    let hit = false
+    for (let x = textX0; x < xb && !hit; x++) {
+      const o = (y * width + x) * 4
+      hit = isInk(data[o], data[o + 1], data[o + 2])
+    }
+    ink.push(hit)
+  }
+  // Runs of ink rows, gaps up to `join` closed; keep the lowest tall-enough run.
+  let best: [number, number] | null = null
+  let start = -1
+  let last = -2 * join
+  const close = () => {
+    if (start >= 0 && last + 1 - start >= minH) best = [y0 + 2 + start, y0 + 2 + last + 1]
+  }
+  ink.forEach((hit, i) => {
+    if (!hit) return
+    if (i - last > join + 1) {
+      close()
+      start = i
+    }
+    last = i
+  })
+  close()
+  return best ?? [y0, y1]
 }
