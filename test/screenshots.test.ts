@@ -18,6 +18,9 @@ import { DEFAULT_CONFIG } from '../src/settings'
 
 /** Expected rewards, top to bottom, as "stack x poe.ninja name". */
 const CASES: Record<string, string[]> = {
+  // In-game 2026-12-14, cropped: ornaments on the second plate split its icons
+  // from its text, which drew a "???" label between the two rows.
+  'runeshape3-crop': ["1x Vorana's Saga", '3x Greater Exalted Orb'],
   // In-game 2026-12-07, cropped: taller rows carry their icons above the text.
   'runeshape2-crop': [
     '3x Greater Regal Orb',
@@ -65,6 +68,7 @@ afterAll(async () => {
 /** Crops are pasted where the list sits on a full frame: [frame w, h, x, y]. */
 const PLACE: Record<string, [number, number, number, number]> = {
   'runeshape2-crop': [2560, 1440, 484, 177],
+  'runeshape3-crop': [1920, 1080, 0, 0],
 }
 
 async function load(name: string): Promise<RgbaImage> {

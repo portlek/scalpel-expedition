@@ -56,6 +56,16 @@ const median = (xs: number[]) => {
   return s[Math.floor(s.length / 2)]
 }
 
+/** Image rows that hold one plate, with each row's plate run. */
+interface Band {
+  y0: number
+  y1: number
+  runs: [number, number][]
+}
+
+const bandX0 = (b: Band) => median(b.runs.map((r) => r[0]))
+const bandX1 = (b: Band) => median(b.runs.map((r) => r[1]))
+
 /** The reward rows, top to bottom. Empty when the list is not on screen. */
 export function findRows(img: RgbaImage): Row[] {
   const H = img.height
@@ -71,8 +81,8 @@ export function findRows(img: RgbaImage): Row[] {
   }
 
   // Bands of consecutive plate lines (a line or two of text may break one).
-  const bands: { y0: number; y1: number; runs: [number, number][] }[] = []
-  let cur: (typeof bands)[number] | null = null
+  const bands: Band[] = []
+  let cur: Band | null = null
   let miss = 0
   for (let y = 0; y < H; y++) {
     const r = runs[y]
@@ -90,13 +100,36 @@ export function findRows(img: RgbaImage): Row[] {
 
   const minH = H * 0.025
   const maxH = H * 0.1
-  const rows: Row[] = []
+
+  // Ornaments on a tall plate can break its plate lines between the icons and
+  // the text, splitting it in two bands: a band with no text at its right edge
+  // joins the band just below it.
+  const joinY = Math.round(H * 0.02)
+  const joined: Band[] = []
   for (const b of bands) {
+    const prev = joined[joined.length - 1]
+    if (
+      prev &&
+      b.y0 - prev.y1 <= joinY &&
+      b.y1 - prev.y0 <= maxH &&
+      prev.y1 - prev.y0 >= minH &&
+      Math.abs(bandX1(prev) - bandX1(b)) <= gap * 2 &&
+      textStart(img, bandX0(prev), prev.y0, bandX1(prev), prev.y1) === null
+    ) {
+      prev.y1 = b.y1
+      prev.runs.push(...b.runs)
+    } else joined.push(b)
+  }
+
+  const rows: Row[] = []
+  for (const b of joined) {
     const h = b.y1 - b.y0
     if (h < minH || h > maxH) continue
-    const x0 = median(b.runs.map((r) => r[0]))
-    const x1 = median(b.runs.map((r) => r[1]))
+    const x0 = bandX0(b)
+    const x1 = bandX1(b)
+    // Every reward has its text at the right: a band without is no reward.
     const textX0 = textStart(img, x0, b.y0, x1, b.y1)
+    if (textX0 === null) continue
     const [textY0, textY1] = textLine(img, textX0, x1, b.y0, b.y1)
     rows.push({ x0, y0: b.y0, x1, y1: b.y1, textX0, textY0, textY1 })
   }
@@ -114,8 +147,9 @@ export function findRows(img: RgbaImage): Row[] {
 
 /** The text's left edge: the rightmost cluster of ink columns, where clusters
  *  are split by a stretch of plain plate wider than a word space. Icons on the
- *  left sit well apart from the text. */
-function textStart(img: RgbaImage, x0: number, y0: number, x1: number, y1: number): number {
+ *  left sit well apart from the text. Null when no ink reaches the plate's
+ *  right side (the text is right aligned): an icon strip. */
+function textStart(img: RgbaImage, x0: number, y0: number, x1: number, y1: number): number | null {
   const { data, width } = img
   const H = img.height
   // Skip the plate's frame at the top and bottom.
@@ -134,7 +168,7 @@ function textStart(img: RgbaImage, x0: number, y0: number, x1: number, y1: numbe
   // Ignore the plate's right frame.
   let x = ink.length - 1 - Math.round(H * 0.006)
   while (x >= 0 && !ink[x]) x--
-  if (x < 0) return x0
+  if (x < ink.length - Math.round(H * 0.03)) return null
   let left = x
   let blank = 0
   for (; x >= 0; x--) {
