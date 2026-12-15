@@ -5,9 +5,11 @@ import { fileURLToPath } from 'node:url'
 
 const PLUGIN_ID = 'scalpel-expedition'
 const distDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist')
+// Scalpel's user data: %APPDATA%\Scalpel on Windows, ~/.config/scalpel on Linux.
 const pluginsRoot = join(
-  process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'),
-  'Scalpel',
+  process.platform === 'win32'
+    ? join(process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'), 'Scalpel')
+    : join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'scalpel'),
   'plugins',
 )
 const destDir = join(pluginsRoot, PLUGIN_ID)
