@@ -13,7 +13,7 @@ import { readRewards } from '../src/analyze'
 import type { RgbaImage } from '../src/image'
 import { type Ocr, ocrPool, tesseractOcr } from '../src/ocr'
 import { priceLabels, renderSvg, roughMeasure } from '../src/labels'
-import { priceBook } from '../src/prices'
+import { currencyIcons, priceBook } from '../src/prices'
 import { DEFAULT_CONFIG } from '../src/settings'
 
 /** Expected rewards, top to bottom, as "stack x poe.ninja name". */
@@ -118,7 +118,7 @@ describe('screenshots', () => {
       }
       // The overlay's labels drawn on the screenshot, to look at.
       const { labels } = priceLabels(readings, book, DEFAULT_CONFIG)
-      const svg = renderSvg(labels, img.width, img.height, roughMeasure, 'Runes of Aldur')
+      const svg = renderSvg(labels, img.width, img.height, roughMeasure, 'Runes of Aldur', currencyIcons(2))
       const raw = { raw: { width: img.width, height: img.height, channels: 4 as const } }
       await sharp(Buffer.from(img.data.buffer, img.data.byteOffset, img.data.byteLength), raw)
         .composite([{ input: Buffer.from(svg), top: 0, left: 0 }])

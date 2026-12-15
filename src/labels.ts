@@ -12,16 +12,34 @@ export interface Label {
   row: Row
   /** "34.9 ex", or "???" when the reward is not priced. */
   text: string
+  /** Formatted amount without unit suffix (used alongside currency icon). */
+  amount?: string
+  /** Currency unit for icon lookup. */
+  unit?: Unit
   /** "5.8 ea" for stacks, when enabled. */
   sub?: string
   tone: Tone
 }
 
 export const TONE_COLOR: Record<Tone, string> = {
-  best: '#3ddc5a',
-  normal: '#e8e6e3',
-  unknown: '#ff9a3c',
-  pending: '#8a8f98',
+  best: '#55c45a',
+  normal: '#e0d8cc',
+  unknown: '#e67e22',
+  pending: '#9e9480',
+}
+
+const TONE_BORDER: Record<Tone, string> = {
+  best: '#4caf50',
+  normal: 'rgba(200,169,110,0.45)',
+  unknown: '#e67e22',
+  pending: 'rgba(56,56,77,0.75)',
+}
+
+const TONE_FILL: Record<Tone, string> = {
+  best: '#1a2b20',
+  normal: 'rgba(23,24,33,0.94)',
+  unknown: 'rgba(23,24,33,0.94)',
+  pending: 'rgba(23,24,33,0.88)',
 }
 
 /** The poe.ninja names the readings match, to look up their trade volume. */
@@ -71,9 +89,12 @@ export function priceLabels(
       const total = convert(book, t.total, cfg.currency)
       each = { amount: total.amount / t.stack, unit: total.unit }
     }
+    const amount = formatAmount(each.amount * t.stack)
     const label: Label = {
       row: r.row,
-      text: `${formatAmount(each.amount * t.stack)} ${UNIT_SHORT[each.unit]}`,
+      text: `${amount} ${UNIT_SHORT[each.unit]}`,
+      amount,
+      unit: each.unit,
       // Rewards are compared in one currency, whatever each label shows.
       tone: cfg.highlightBest && priced > 1 && t.total === best ? 'best' : 'normal',
     }
@@ -111,36 +132,63 @@ export function labelSize(height: number): number {
 /** The labels as an SVG over a `width` x `height` frame (frame px). Each label
  *  sits right of its plate, centred on the row's text line. `caption` (the
  *  league) goes in small print above the first label. */
-export function renderSvg(labels: Label[], width: number, height: number, measure: Measure, caption?: string): string {
+export function renderSvg(
+  labels: Label[],
+  width: number,
+  height: number,
+  measure: Measure,
+  caption?: string,
+  icons?: Partial<Record<Unit, string>>,
+): string {
   const parts: string[] = []
   const gapX = Math.round(height * 0.045)
   const size = labelSize(height)
   const subSize = Math.round(size * 0.78)
   const padX = Math.round(size * 0.55)
   const boxH = Math.round(size * 1.7)
+  const radius = Math.round(size * 0.38)
+  const iconSize = Math.round(size * 1.15)
+  const iconGap = Math.round(size * 0.25)
+  const subGap = Math.round(size * 0.5)
   const top = (l: Label) => Math.round((l.row.textY0 + l.row.textY1) / 2 - boxH / 2)
   if (caption && labels.length) {
     const capSize = Math.max(10, Math.round(size * 0.72))
     parts.push(
-      `<text x="${labels[0].row.x1 + gapX}" y="${top(labels[0]) - Math.round(capSize * 0.45)}" font-family="${FONT}" font-size="${capSize}" fill="#9aa0a8" ` +
-        `stroke="rgba(0,0,0,0.85)" stroke-width="${Math.max(2, Math.round(capSize / 4))}" paint-order="stroke">${esc(caption)}</text>`,
+      `<text x="${labels[0].row.x1 + gapX}" y="${top(labels[0]) - Math.round(capSize * 0.45)}" font-family="${FONT}" font-size="${capSize}" fill="#c8a96e" ` +
+        `stroke="rgba(23,24,33,0.92)" stroke-width="${Math.max(2, Math.round(capSize / 4))}" paint-order="stroke">${esc(caption)}</text>`,
     )
   }
   for (const l of labels) {
-    const mainW = measure(l.text, size, true)
-    const subW = l.sub ? measure(l.sub, subSize, false) + size * 0.5 : 0
+    const icon = l.unit && l.amount ? icons?.[l.unit] : undefined
+    const mainText = icon ? l.amount! : l.text
+    const unitText = icon && l.unit ? UNIT_SHORT[l.unit] : ''
+    const textW = measure(mainText, size, true)
+    const unitW = unitText ? iconGap + measure(unitText, size, true) : 0
+    const mainW = icon ? textW + iconGap + iconSize + unitW : textW
+    const subW = l.sub ? measure(l.sub, subSize, false) + subGap : 0
     const w = Math.round(mainW + subW + padX * 2)
     const x = l.row.x1 + gapX
     const y = top(l)
     const color = TONE_COLOR[l.tone]
+    const border = TONE_BORDER[l.tone]
+    const fill = TONE_FILL[l.tone]
     const base = y + boxH / 2 + size * 0.35
     parts.push(
-      `<rect x="${x}" y="${y}" width="${w}" height="${boxH}" rx="${Math.round(size * 0.3)}" fill="rgba(14,14,16,0.9)" stroke="${color}" stroke-width="${Math.max(1, Math.round(size / 9))}"/>`,
-      `<text x="${x + padX}" y="${base}" font-family="${FONT}" font-size="${size}" font-weight="700" fill="${color}">${esc(l.text)}</text>`,
+      `<rect x="${x}" y="${y}" width="${w}" height="${boxH}" rx="${radius}" fill="${fill}" stroke="${border}" stroke-width="${Math.max(1, Math.round(size / 9))}"/>`,
+      `<text x="${x + padX}" y="${base}" font-family="${FONT}" font-size="${size}" font-weight="700" fill="${color}">${esc(mainText)}</text>`,
     )
-    if (l.sub) {
+    if (icon) {
+      const iconX = Math.round(x + padX + textW + iconGap)
       parts.push(
-        `<text x="${x + padX + mainW + size * 0.5}" y="${base}" font-family="${FONT}" font-size="${subSize}" fill="#9aa0a8">${esc(l.sub)}</text>`,
+        `<image href="${esc(icon)}" x="${iconX}" y="${Math.round(y + (boxH - iconSize) / 2)}" width="${iconSize}" height="${iconSize}" preserveAspectRatio="xMidYMid meet"/>`,
+        `<text x="${iconX + iconSize + iconGap}" y="${base}" font-family="${FONT}" font-size="${size}" font-weight="700" fill="${color}">${esc(unitText)}</text>`,
+      )
+    }
+    if (l.sub) {
+      const divX = Math.round(x + padX + mainW + subGap * 0.5)
+      parts.push(
+        `<line x1="${divX}" y1="${Math.round(y + boxH * 0.24)}" x2="${divX}" y2="${Math.round(y + boxH * 0.76)}" stroke="rgba(56,56,77,0.85)" stroke-width="1"/>`,
+        `<text x="${x + padX + mainW + subGap}" y="${base}" font-family="${FONT}" font-size="${subSize}" fill="#9e9480">${esc(l.sub)}</text>`,
       )
     }
   }

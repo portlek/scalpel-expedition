@@ -3,8 +3,8 @@ import type { PriceEntry } from '@scalpelpoe/plugin-sdk'
 import { describe, expect, it } from 'vitest'
 import { parseReward } from '../src/parse'
 import type { Reading } from '../src/analyze'
-import { priceLabels } from '../src/labels'
-import { convert, formatAmount, priceBook } from '../src/prices'
+import { priceLabels, renderSvg, roughMeasure } from '../src/labels'
+import { convert, currencyIcons, formatAmount, priceBook } from '../src/prices'
 import { DEFAULT_CONFIG } from '../src/settings'
 import { busiestPair, type Pair } from '../src/volume'
 
@@ -105,5 +105,30 @@ describe('auto currency by volume', () => {
     const busiest = new Map([["Blacksmith's Whetstone", busiestPair(WHETSTONE_PAIRS)]])
     const { labels } = priceLabels(readings, book, { ...DEFAULT_CONFIG, currency: 'exalted' }, busiest)
     expect(labels[0].text).toMatch(/ ex$/)
+  })
+})
+
+describe('renderSvg', () => {
+  const row = { x0: 0, y0: 100, x1: 400, y1: 150, textX0: 100, textY0: 115, textY1: 135 }
+  const label = { row, text: '34.9 ex', amount: '34.9', unit: 'exalted' as const, sub: '5.82 ea', tone: 'best' as const }
+
+  it('draws a currency icon and abbreviation when an icon URL is provided', () => {
+    const svg = renderSvg([label], 1920, 1080, roughMeasure, 'Runes of Aldur', { exalted: 'https://example.com/ex.png' })
+    expect(svg).toContain('<image href="https://example.com/ex.png"')
+    expect(svg).toContain('>34.9</text>')
+    expect(svg).toContain('>ex</text>')
+  })
+
+  it('falls back to text unit when no icon URL is provided', () => {
+    const svg = renderSvg([label], 1920, 1080, roughMeasure)
+    expect(svg).toContain('>34.9 ex</text>')
+    expect(svg).not.toContain('<image')
+  })
+
+  it('provides bundled fallback currency icons outside Scalpel', () => {
+    const icons = currencyIcons(2)
+    expect(icons.exalted).toMatch(/^data:image\/png;base64,/)
+    expect(icons.chaos).toMatch(/^data:image\/png;base64,/)
+    expect(icons.divine).toMatch(/^data:image\/png;base64,/)
   })
 })
