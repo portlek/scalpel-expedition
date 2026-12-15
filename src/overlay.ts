@@ -7,7 +7,7 @@ import type { RgbaImage } from './image'
 import { canvasMeasure, type Label, matchedNames, priceLabels, renderSvg } from './labels'
 import { type Ocr, ocrPool, tesseractOcr } from './ocr'
 import { currencyIcons, priceBook } from './prices'
-import { findRows } from './rows'
+import { findList } from './rows'
 import { loadConfig, STORAGE_LAST_LOG } from './settings'
 import { grabGameFrame } from './stream'
 import { busiestPairs } from './volume'
@@ -115,7 +115,7 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
     const { img, frame, captured } = got
 
     // Rows come from pixel colours alone: mark them at once while OCR runs.
-    const rows = findRows(img)
+    const { rows, gain } = findList(img)
     if (!rows.length) {
       message('Rune Price Checker: no Runeshape Combinations list on screen')
       void ctx.storage.set(STORAGE_LAST_LOG, { at: Date.now(), log: [`no rows found (${captured})`] })
@@ -127,7 +127,7 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
     try {
       const [ocr, cfg, snap] = await Promise.all([getOcr(), loadConfig(ctx), getSnapshot(ctx)])
       const tOcr = performance.now()
-      const readings = await readRewards(img, ocr)
+      const readings = await readRewards(img, ocr, rows)
       const book = priceBook(snap.prices, ctx.getPoeVersion())
       // 'auto' shows each item in the currency it trades in most.
       const busiest = cfg.currency === 'auto' ? await busiestPairs(matchedNames(readings, book)) : undefined
@@ -141,6 +141,7 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
           (snap.updatedAt ? ` from ${new Date(snap.updatedAt).toLocaleTimeString()}` : ' (not fetched yet)') +
           `, 1 div = ${book.rates.divine?.toFixed(1) ?? '?'} ${book.base}, 1 chaos = ${book.rates.chaos?.toFixed(2) ?? '?'} ${book.base}`,
       )
+      if (gain !== 1) log.push(`HDR: colours read as ${gain}x brighter than the game drew them`)
       log.push(`time: capture ${ms(t0, tCap)}, OCR start ${ms(tCap, tOcr)}, reading ${ms(tOcr, tEnd)} (${WORKERS} workers, ${captured})`)
       void ctx.storage.set(STORAGE_LAST_LOG, { at: Date.now(), log })
     } catch (e) {

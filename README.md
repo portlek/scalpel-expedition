@@ -38,7 +38,7 @@ Needs Scalpel 1.0.7 or newer on Windows. The game must run windowed or windowed 
 
 ## How it works
 
-The game window is captured and the reward rows are found by colour: light parchment plates on the darker page, which works at any window size or UI scale. [tesseract.js](https://github.com/naptha/tesseract.js) reads each row's text ("6x Blacksmith's Whetstone"); names are matched to poe.ninja's list with a small tolerance for OCR slips (item levels must match exactly). Prices come from the poe.ninja snapshot Scalpel already keeps for Price Check, for the league selected in Scalpel. The labels are drawn on Scalpel's click-through annotation overlay.
+The game window is captured and the reward rows are found by colour: light parchment plates on the darker page, which works at any window size or UI scale, and with HDR on (the capture then shows the colours brighter and clipped at white: the plugin finds how much brighter and reads them back). [tesseract.js](https://github.com/naptha/tesseract.js) reads each row's text ("6x Blacksmith's Whetstone"); names are matched to poe.ninja's list with a small tolerance for OCR slips (item levels must match exactly). Prices come from the poe.ninja snapshot Scalpel already keeps for Price Check, for the league selected in Scalpel. The labels are drawn on Scalpel's click-through annotation overlay.
 
 The first run downloads the OCR engine and English data (a few MB) from jsDelivr; they are cached after that. Screenshots never leave your machine.
 
@@ -47,7 +47,7 @@ The first run downloads the OCR engine and English data (a few MB) from jsDelivr
 ```bash
 npm install
 npm test                 # logic tests + end-to-end OCR on testdata/ screenshots
-npm run install:scalpel  # build and copy into %APPDATA%\Scalpel\plugins, then restart Scalpel
+npm run install:scalpel  # build and copy into Scalpel's plugins folder, then restart Scalpel
 ```
 
 `npm test` writes the screenshots with the labels drawn on them, and a log per image, to `test-output/`. `testdata/prices.json` is a saved poe.ninja snapshot in Scalpel's price format.

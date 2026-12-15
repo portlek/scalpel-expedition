@@ -14,7 +14,7 @@ import type { RgbaImage } from '../src/image'
 import { type Ocr, ocrPool, tesseractOcr } from '../src/ocr'
 import { priceLabels, renderSvg, roughMeasure } from '../src/labels'
 import { currencyIcons, priceBook } from '../src/prices'
-import { findRows } from '../src/rows'
+import { findList, findRows } from '../src/rows'
 import { DEFAULT_CONFIG } from '../src/settings'
 
 /** Expected rewards, top to bottom, as "stack x poe.ninja name". */
@@ -140,6 +140,39 @@ describe('screenshots', () => {
   }
 })
 
+/** `img` as an 8-bit capture with HDR on shows it: `gain` times brighter in
+ *  linear light, clipped at white. */
+function hdr(img: RgbaImage, gain: number): RgbaImage {
+  const lin = (v: number) => (v <= 10 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)
+  const srgb = (l: number) => 255 * (l <= 0.0031308 ? 12.92 * l : 1.055 * Math.min(1, l) ** (1 / 2.4) - 0.055)
+  const lut = Uint8Array.from({ length: 256 }, (_, v) => Math.round(srgb(gain * lin(v))))
+  const data = new Uint8ClampedArray(img.data.length)
+  for (let i = 0; i < data.length; i++) data[i] = i % 4 === 3 ? 255 : lut[img.data[i]]
+  return { width: img.width, height: img.height, data }
+}
+
+describe('HDR', () => {
+  // Issue #1 of Stash Ninja: with HDR on, the white of a capture is about
+  // twice as bright as the game drew it, and clipped. The plates go white
+  // and the page turns the beige the plates were.
+  const book = priceBook(entries, 2)
+  for (const gain of [2, 3]) {
+    for (const [name, expected] of Object.entries(CASES)) {
+      it(`${name} at ${gain}x`, async () => {
+        const img = hdr(await load(name), gain)
+        const { rows, gain: found } = findList(img)
+        expect(found).toBeGreaterThan(1)
+        const readings = await readRewards(img, ocr, rows)
+        const got = readings.map((r) => {
+          const m = r.reward && book.find(r.reward.name)
+          return r.reward && m ? `${r.reward.stack}x ${m.name}` : `?? ${r.text}`
+        })
+        expect(got).toEqual(expected)
+      }, 60_000)
+    }
+  }
+})
+
 describe('rows', () => {
   // The game world right of the list can be sand or rock the colour of a
   // plate: it must not join two plates across the dark page between them.
@@ -151,5 +184,6 @@ describe('rows', () => {
     }
     expect(plain).toHaveLength(5)
     expect(findRows(img).map((r) => [r.y0, r.y1])).toEqual(plain)
+    expect(findList(img).rows.map((r) => [r.y0, r.y1])).toEqual(plain)
   })
 })

@@ -3,7 +3,7 @@
 import { crop, ocrPrep, resize, type RgbaImage } from './image'
 import type { Ocr } from './ocr'
 import { parseReward, type Reward } from './parse'
-import { findRows, type Row } from './rows'
+import { findList, type Row } from './rows'
 
 export interface Reading {
   row: Row
@@ -29,9 +29,9 @@ export function rowCrop(img: RgbaImage, row: Row): RgbaImage {
   return k > 1.05 ? resize(part, Math.round(part.width * k), Math.round(part.height * k)) : part
 }
 
-/** Every reward row on screen and what it says, top to bottom. */
-export async function readRewards(img: RgbaImage, ocr: Ocr): Promise<Reading[]> {
-  const rows = findRows(img)
+/** What every reward row says, top to bottom (by default the rows on
+ *  screen). */
+export async function readRewards(img: RgbaImage, ocr: Ocr, rows: Row[] = findList(img).rows): Promise<Reading[]> {
   return Promise.all(
     rows.map(async (row) => {
       const lines = await ocr(rowCrop(img, row), 'line')

@@ -33,16 +33,62 @@ function isInk(r: number, g: number, b: number): boolean {
   return Math.max(r, g, b) < 95
 }
 
+const PLATE = 1
+const INK = 2
+
+const lin = (v: number) => (v <= 10 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)
+const srgb = (l: number) => 255 * (l <= 0.0031308 ? 12.92 * l : 1.055 * Math.min(1, l) ** (1 / 2.4) - 0.055)
+
+/** What each pixel of `img` left of `xb` is: PLATE, INK or neither.
+ *
+ *  With HDR on, an 8-bit capture shows the game's colours `gain` times
+ *  brighter in linear light, clipped at white: the plates go white and the
+ *  page turns the beige the plates were. Each value is taken back to the
+ *  colour the game drew, and a clipped one to every colour from its least
+ *  up: a pixel is plate when some colour in that range is. */
+function classify(img: RgbaImage, xb: number, gain: number): Uint8Array {
+  const lo = Uint8Array.from({ length: 256 }, (_, v) => Math.round(srgb(lin(v) / gain)))
+  const hi = Uint8Array.from({ length: 256 }, (_, v) => (v === 255 ? 255 : lo[v]))
+  const { data, width, height } = img
+  const out = new Uint8Array(width * height)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < xb; x++) {
+      const i = y * width + x
+      const r = data[i * 4]
+      const g = data[i * 4 + 1]
+      const b = data[i * 4 + 2]
+      if (gain === 1) out[i] = isPlate(r, g, b) ? PLATE : isInk(r, g, b) ? INK : 0
+      else if (isInk(lo[r], lo[g], lo[b])) out[i] = INK
+      else if (
+        // isPlate, for some colour in the ranges.
+        hi[r] >= 150 &&
+        hi[r] >= lo[g] &&
+        hi[g] >= lo[b] - 4 &&
+        hi[r] - lo[b] >= 8 &&
+        lo[r] - hi[b] <= 70
+      )
+        out[i] = PLATE
+    }
+  }
+  return out
+}
+
+/** A frame with each pixel's kind (classify). */
+interface Seen {
+  img: RgbaImage
+  kind: Uint8Array
+}
+
+const is = (s: Seen, x: number, y: number, k: number) => s.kind[y * s.img.width + x] === k
+
 /** The longest run of plate pixels on row `y` within [xa, xb), allowing small
  *  breaks (letters and icon frames cut a plate into pieces). */
-function longestRun(img: RgbaImage, y: number, xa: number, xb: number, gap: number): [number, number] {
-  const { data, width } = img
+function longestRun(s: Seen, y: number, xa: number, xb: number, gap: number): [number, number] {
   let best: [number, number] = [0, 0]
   let start = -1
   let last = -1
   for (let x = xa; x < xb; x++) {
-    const o = (y * width + x) * 4
-    if (isPlate(data[o], data[o + 1], data[o + 2])) {
+    if (is(s, x, y, PLATE)) {
       if (start < 0 || x - last > gap) start = x
       last = x
       if (last + 1 - start > best[1] - best[0]) best = [start, last + 1]
@@ -66,17 +112,34 @@ interface Band {
 const bandX0 = (b: Band) => median(b.runs.map((r) => r[0]))
 const bandX1 = (b: Band) => median(b.runs.map((r) => r[1]))
 
-/** The reward rows, top to bottom. Empty when the list is not on screen. */
-export function findRows(img: RgbaImage): Row[] {
+/** Tone gains tried for a frame captured with HDR on (classify). */
+const GAINS = [1, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5, 4, 5]
+
+/** The reward rows, top to bottom, and the HDR gain they were found at
+ *  (1 without HDR): the gain that finds the most rows, the least of those
+ *  that tie. No rows when the list is not on screen. */
+export function findList(img: RgbaImage): { rows: Row[]; gain: number } {
+  let best = { rows: [] as Row[], gain: 1 }
+  for (const gain of GAINS) {
+    const rows = findRows(img, gain)
+    if (rows.length > best.rows.length) best = { rows, gain }
+  }
+  return best
+}
+
+/** The reward rows, top to bottom, with the HDR gain `gain` (classify).
+ *  Empty when the list is not on screen. */
+export function findRows(img: RgbaImage, gain = 1): Row[] {
   const H = img.height
   const xb = Math.min(img.width, Math.round(H * 1.0))
+  const seen: Seen = { img, kind: classify(img, xb, gain) }
   const minRun = Math.round(H * 0.25)
   const gap = Math.max(2, Math.round(H * 0.006))
 
   // Plate lines: image rows with a long plate run.
   const runs: ([number, number] | null)[] = []
   for (let y = 0; y < H; y++) {
-    const r = longestRun(img, y, 0, xb, gap)
+    const r = longestRun(seen, y, 0, xb, gap)
     runs.push(r[1] - r[0] >= minRun ? r : null)
   }
 
@@ -86,7 +149,7 @@ export function findRows(img: RgbaImage): Row[] {
   const weakRun = Math.round(H * 0.05)
   const crossesPlate = (y: number, b: Band) => {
     const [xa, xz] = b.runs[b.runs.length - 1]
-    const r = longestRun(img, y, xa, xz, gap)
+    const r = longestRun(seen, y, xa, xz, gap)
     return r[1] - r[0] >= weakRun
   }
 
@@ -127,7 +190,7 @@ export function findRows(img: RgbaImage): Row[] {
       b.y1 - prev.y0 <= maxH &&
       prev.y1 - prev.y0 >= minH &&
       Math.abs(bandX1(prev) - bandX1(b)) <= gap * 2 &&
-      textStart(img, bandX0(prev), prev.y0, bandX1(prev), prev.y1) === null
+      textStart(seen, bandX0(prev), prev.y0, bandX1(prev), prev.y1) === null
     ) {
       prev.y1 = b.y1
       prev.runs.push(...b.runs)
@@ -141,9 +204,9 @@ export function findRows(img: RgbaImage): Row[] {
     const x0 = bandX0(b)
     const x1 = bandX1(b)
     // Every reward has its text at the right: a band without is no reward.
-    const textX0 = textStart(img, x0, b.y0, x1, b.y1)
+    const textX0 = textStart(seen, x0, b.y0, x1, b.y1)
     if (textX0 === null) continue
-    const [textY0, textY1] = textLine(img, textX0, x1, b.y0, b.y1)
+    const [textY0, textY1] = textLine(seen, textX0, x1, b.y0, b.y1)
     rows.push({ x0, y0: b.y0, x1, y1: b.y1, textX0, textY0, textY1 })
   }
 
@@ -162,19 +225,15 @@ export function findRows(img: RgbaImage): Row[] {
  *  are split by a stretch of plain plate wider than a word space. Icons on the
  *  left sit well apart from the text. Null when no ink reaches the plate's
  *  right side (the text is right aligned): an icon strip. */
-function textStart(img: RgbaImage, x0: number, y0: number, x1: number, y1: number): number | null {
-  const { data, width } = img
-  const H = img.height
+function textStart(s: Seen, x0: number, y0: number, x1: number, y1: number): number | null {
+  const H = s.img.height
   // Skip the plate's frame at the top and bottom.
   const ya = y0 + Math.round((y1 - y0) * 0.15)
   const yb = y1 - Math.round((y1 - y0) * 0.15)
   const ink: boolean[] = []
   for (let x = x0; x < x1; x++) {
     let n = 0
-    for (let y = ya; y < yb; y++) {
-      const o = (y * width + x) * 4
-      if (isInk(data[o], data[o + 1], data[o + 2])) n++
-    }
+    for (let y = ya; y < yb; y++) if (is(s, x, y, INK)) n++
     ink.push(n > 0)
   }
   const split = Math.round(H * 0.022)
@@ -196,19 +255,15 @@ function textStart(img: RgbaImage, x0: number, y0: number, x1: number, y1: numbe
 /** The text line's vertical extent: the lowest run of image rows with ink
  *  between `textX0` and the plate's right frame, allowing the small gaps of
  *  i-dots and apostrophes. Falls back to the whole plate. */
-function textLine(img: RgbaImage, textX0: number, x1: number, y0: number, y1: number): [number, number] {
-  const { data, width } = img
-  const H = img.height
+function textLine(s: Seen, textX0: number, x1: number, y0: number, y1: number): [number, number] {
+  const H = s.img.height
   const xb = x1 - Math.round(H * 0.006)
   const join = Math.max(2, Math.round(H * 0.005))
   const minH = Math.round(H * 0.008)
   const ink: boolean[] = []
   for (let y = y0 + 2; y < y1 - 2; y++) {
     let hit = false
-    for (let x = textX0; x < xb && !hit; x++) {
-      const o = (y * width + x) * 4
-      hit = isInk(data[o], data[o + 1], data[o + 2])
-    }
+    for (let x = textX0; x < xb && !hit; x++) hit = is(s, x, y, INK)
     ink.push(hit)
   }
   // Runs of ink rows, gaps up to `join` closed; keep the lowest tall-enough run.
