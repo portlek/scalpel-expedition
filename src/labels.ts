@@ -129,9 +129,9 @@ export function labelSize(height: number): number {
   return Math.max(11, Math.round(height * 0.015))
 }
 
-/** The labels as an SVG over a `width` x `height` frame (frame px). Each label
- *  sits right of its plate, centred on the row's text line. `caption` (the
- *  league) goes in small print above the first label. */
+/** The labels as an SVG over a `width` x `height` frame (frame px). The labels
+ *  line up right of the plates, each centred on its row's text line. `caption`
+ *  (the league) goes in small print above the first label. */
 export function renderSvg(
   labels: Label[],
   width: number,
@@ -151,10 +151,13 @@ export function renderSvg(
   const iconGap = Math.round(size * 0.25)
   const subGap = Math.round(size * 0.5)
   const top = (l: Label) => Math.round((l.row.textY0 + l.row.textY1) / 2 - boxH / 2)
+  // The plates of one list share their right edge, but each is measured on
+  // its own and can come out a few px off: start every label at the rightmost.
+  const x = Math.max(...labels.map((l) => l.row.x1)) + gapX
   if (caption && labels.length) {
     const capSize = Math.max(10, Math.round(size * 0.72))
     parts.push(
-      `<text x="${labels[0].row.x1 + gapX}" y="${top(labels[0]) - Math.round(capSize * 0.45)}" font-family="${FONT}" font-size="${capSize}" fill="#c8a96e" ` +
+      `<text x="${x}" y="${top(labels[0]) - Math.round(capSize * 0.45)}" font-family="${FONT}" font-size="${capSize}" fill="#c8a96e" ` +
         `stroke="rgba(23,24,33,0.92)" stroke-width="${Math.max(2, Math.round(capSize / 4))}" paint-order="stroke">${esc(caption)}</text>`,
     )
   }
@@ -167,7 +170,6 @@ export function renderSvg(
     const mainW = icon ? textW + iconGap + iconSize + unitW : textW
     const subW = l.sub ? measure(l.sub, subSize, false) + subGap : 0
     const w = Math.round(mainW + subW + padX * 2)
-    const x = l.row.x1 + gapX
     const y = top(l)
     const color = TONE_COLOR[l.tone]
     const border = TONE_BORDER[l.tone]

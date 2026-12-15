@@ -139,3 +139,12 @@ describe('cleanConfig', () => {
     expect(cleanConfig(null, null, null, false).dismissOnClick).toBe(false)
   })
 })
+
+describe('renderSvg', () => {
+  it('starts every label at one x, whatever each plate measured', () => {
+    const row = (x1: number, y: number) => ({ x0: 0, y0: y, x1, y1: y + 50, textX0: 100, textY0: y + 15, textY1: y + 35 })
+    const labels = [670, 667, 669].map((x1, i) => ({ row: row(x1, 100 + i * 60), text: '1 ex', tone: 'normal' as const }))
+    const xs = [...renderSvg(labels, 1920, 1080, roughMeasure).matchAll(/<rect x="(\d+)"/g)].map((m) => Number(m[1]))
+    expect(xs).toEqual([719, 719, 719])
+  })
+})
