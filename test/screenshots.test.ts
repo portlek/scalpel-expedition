@@ -14,10 +14,20 @@ import type { RgbaImage } from '../src/image'
 import { type Ocr, ocrPool, tesseractOcr } from '../src/ocr'
 import { priceLabels, renderSvg, roughMeasure } from '../src/labels'
 import { currencyIcons, priceBook } from '../src/prices'
+import { findRows } from '../src/rows'
 import { DEFAULT_CONFIG } from '../src/settings'
 
 /** Expected rewards, top to bottom, as "stack x poe.ninja name". */
 const CASES: Record<string, string[]> = {
+  // In-game 2026-12-15, cropped: a short row's text and icons cut its plate
+  // lines for longer than a plain break, splitting it into two short bands.
+  'runeshape4-crop': [
+    '1x Perfect Chaos Orb',
+    '1x Perfect Exalted Orb',
+    '1x Perfect Orb of Transmutation',
+    '1x Perfect Orb of Augmentation',
+    '3x Chaos Orb',
+  ],
   // In-game 2026-12-14, cropped: ornaments on the second plate split its icons
   // from its text, which drew a "???" label between the two rows.
   'runeshape3-crop': ["1x Vorana's Saga", '3x Greater Exalted Orb'],
@@ -69,6 +79,7 @@ afterAll(async () => {
 const PLACE: Record<string, [number, number, number, number]> = {
   'runeshape2-crop': [2560, 1440, 484, 177],
   'runeshape3-crop': [1920, 1080, 0, 0],
+  'runeshape4-crop': [1920, 1080, 0, 410],
 }
 
 async function load(name: string): Promise<RgbaImage> {
@@ -127,4 +138,18 @@ describe('screenshots', () => {
       expect(got).toEqual(expected)
     }, 60_000)
   }
+})
+
+describe('rows', () => {
+  // The game world right of the list can be sand or rock the colour of a
+  // plate: it must not join two plates across the dark page between them.
+  it('ignores plate-coloured ground right of the list', async () => {
+    const img = await load('runeshape4-crop')
+    const plain = findRows(img).map((r) => [r.y0, r.y1])
+    for (let y = 0; y < img.height; y++) {
+      for (let x = 720; x < 900; x++) img.data.set([190, 170, 140, 255], (y * img.width + x) * 4)
+    }
+    expect(plain).toHaveLength(5)
+    expect(findRows(img).map((r) => [r.y0, r.y1])).toEqual(plain)
+  })
 })

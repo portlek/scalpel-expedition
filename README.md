@@ -12,7 +12,7 @@ Press the hotkey while the list is open:
 - The league the prices are for (the league selected in Scalpel) is written above the first label: if it is not the league you play, change it in Scalpel.
 - The most valuable reward is **green**. A reward poe.ninja does not track, or one the plugin could not read, shows **???** in orange.
 
-Press the hotkey again (or Esc) to hide the prices.
+Press the hotkey again, Esc, or click anywhere in the game to hide the prices.
 
 ## Settings
 
@@ -21,9 +21,10 @@ Everything is in the plugin's **Runes** tab in Scalpel:
 - **Hotkey:** click the field and press a key to bind the overlay (the same binding as **Toggle Rune Price Checker** in Settings → Macros).
 - **Currency:** Exalted Orb, Chaos Orb, Divine Orb, or **Auto** (the default): each reward in the currency it trades in most on poe.ninja's exchange (highest volume). The amount is poe.ninja's value converted to that currency, not the pair's own rate, which a few trades can skew. If the volume data cannot be loaded, Auto shows divines for rewards worth a divine or more and exalted orbs for the rest.
 - **Show the price of one item** and **Highlight the most valuable reward** can be turned off.
+- **Close overlay when clicking in game** (on by default): turn it off to keep the prices up while you click in the game. Scalpel takes this setting when it starts, so restart Scalpel after changing it.
 - **Last reading** (developer mode only): what the last overlay run read and matched, for troubleshooting.
 
-Changes apply the next time you open the overlay.
+Other changes apply the next time you open the overlay.
 
 ## Install
 

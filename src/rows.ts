@@ -80,7 +80,20 @@ export function findRows(img: RgbaImage): Row[] {
     runs.push(r[1] - r[0] >= minRun ? r : null)
   }
 
-  // Bands of consecutive plate lines (a line or two of text may break one).
+  // Text and icons across a plate leave shorter runs on its lines; the dark
+  // page between plates leaves almost none. Only the plate's own span counts:
+  // the game world right of the list can be the colour of a plate.
+  const weakRun = Math.round(H * 0.05)
+  const crossesPlate = (y: number, b: Band) => {
+    const [xa, xz] = b.runs[b.runs.length - 1]
+    const r = longestRun(img, y, xa, xz, gap)
+    return r[1] - r[0] >= weakRun
+  }
+
+  // Bands of consecutive plate lines. Lines through a plate's text or icons
+  // neither end a band nor extend it: on a short row they can cut the plate
+  // lines for longer than `gap`. Only lines with next to no plate count as a
+  // break.
   const bands: Band[] = []
   let cur: Band | null = null
   let miss = 0
@@ -95,7 +108,7 @@ export function findRows(img: RgbaImage): Row[] {
         bands.push(cur)
       }
       miss = 0
-    } else miss++
+    } else if (!cur || !crossesPlate(y, cur)) miss++
   }
 
   const minH = H * 0.025

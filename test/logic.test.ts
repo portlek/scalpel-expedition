@@ -5,7 +5,7 @@ import { parseReward } from '../src/parse'
 import type { Reading } from '../src/analyze'
 import { priceLabels, renderSvg, roughMeasure } from '../src/labels'
 import { convert, currencyIcons, formatAmount, priceBook } from '../src/prices'
-import { DEFAULT_CONFIG } from '../src/settings'
+import { cleanConfig, DEFAULT_CONFIG } from '../src/settings'
 import { busiestPair, type Pair } from '../src/volume'
 
 const entries = (JSON.parse(readFileSync('testdata/prices.json', 'utf-8')) as { entries: PriceEntry[] }).entries
@@ -130,5 +130,12 @@ describe('renderSvg', () => {
     expect(icons.exalted).toMatch(/^data:image\/png;base64,/)
     expect(icons.chaos).toMatch(/^data:image\/png;base64,/)
     expect(icons.divine).toMatch(/^data:image\/png;base64,/)
+  })
+})
+
+describe('cleanConfig', () => {
+  it('defaults dismissOnClick to true and respects false', () => {
+    expect(cleanConfig(null, null, null).dismissOnClick).toBe(true)
+    expect(cleanConfig(null, null, null, false).dismissOnClick).toBe(false)
   })
 })
