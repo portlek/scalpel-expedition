@@ -18,7 +18,7 @@ export default async function activate(ctx: ScalpelPluginContext): Promise<void>
     label: 'Runes',
     icon: ICON,
     render: (container) => {
-      container.style.cssText = 'height:100%;min-height:0;overflow:hidden;color:var(--text, #e8e6e3);font-size:12px'
+      container.style.cssText = 'height:100%;min-height:0;overflow:hidden;color:var(--text, #e0d8cc);font-size:12px'
       const root = createRoot(container)
       root.render(<Panel ctx={ctx} clickDismiss={cfg.dismissOnClick} />)
       return () => root.unmount()

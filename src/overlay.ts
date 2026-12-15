@@ -6,7 +6,7 @@ import { readRewards } from './analyze'
 import type { RgbaImage } from './image'
 import { canvasMeasure, type Label, matchedNames, priceLabels, renderSvg } from './labels'
 import { type Ocr, ocrPool, tesseractOcr } from './ocr'
-import { priceBook } from './prices'
+import { currencyIcons, priceBook } from './prices'
 import { findRows } from './rows'
 import { loadConfig, STORAGE_LAST_LOG } from './settings'
 import { grabGameFrame } from './stream'
@@ -97,8 +97,9 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
     const div = document.createElement('div')
     div.textContent = text
     div.style.cssText =
-      'position:absolute;left:12%;top:9%;padding:6px 10px;border-radius:4px;background:rgba(14,14,16,0.9);' +
-      "border:1px solid #ff9a3c;color:#ff9a3c;font:600 14px 'Segoe UI',Arial,sans-serif"
+      'position:absolute;left:12%;top:9%;padding:8px 12px;border-radius:var(--radius, 10px);' +
+      'background:var(--bg-solid-translucent, rgba(23,24,33,0.95));' +
+      "border:1px solid var(--warn, #e67e22);color:var(--warn, #e67e22);font:600 14px 'Segoe UI',Arial,sans-serif"
     layer.appendChild(div)
   }
 
@@ -133,7 +134,7 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
       const { labels, log } = priceLabels(readings, book, cfg, busiest)
       const tEnd = performance.now()
       if (id !== run) return
-      show(renderSvg(labels, frame.width, frame.height, measure, ctx.getLeague()), frame)
+      show(renderSvg(labels, frame.width, frame.height, measure, ctx.getLeague(), currencyIcons(ctx.getPoeVersion())), frame)
       const ms = (from: number, to: number) => `${Math.round(to - from)} ms`
       log.unshift(
         `league ${ctx.getLeague()}, ${snap.prices.length} prices` +

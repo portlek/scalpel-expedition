@@ -1,6 +1,13 @@
-import { HotkeyField, type ScalpelPluginContext } from '@scalpelpoe/plugin-sdk'
+import {
+  Button,
+  ErrorBanner,
+  FilterChip,
+  HotkeyField,
+  type ScalpelPluginContext,
+  SettingToggleBox,
+} from '@scalpelpoe/plugin-sdk'
 import { useEffect, useState } from 'react'
-import { CURRENCIES, CURRENCY_LABEL, type Currency } from './prices'
+import { CURRENCIES, CURRENCY_LABEL, currencyIcons, type Currency } from './prices'
 import {
   type Config,
   DEFAULT_CONFIG,
@@ -14,15 +21,20 @@ import {
 } from './settings'
 
 const box: React.CSSProperties = {
-  background: 'var(--bg-card, #15181e)',
-  border: '1px solid var(--border, #2a2f38)',
-  borderRadius: 6,
-  padding: 12,
+  background: 'var(--bg-card, #23232e)',
+  border: '1px solid var(--border, rgba(56, 56, 77, 0.5))',
+  borderRadius: 'var(--radius, 10px)',
+  padding: 14,
+  maxWidth: 640,
 }
 
-const dim = 'var(--text-dim, #9aa0a8)'
-const accent = 'var(--accent, #c8a060)'
-const linkButton: React.CSSProperties = { background: 'transparent', color: accent, border: 'none', cursor: 'pointer', padding: 0 }
+const dim = 'var(--text-dim, #9e9480)'
+const heading: React.CSSProperties = {
+  fontWeight: 600,
+  fontSize: 13,
+  color: 'var(--text, #e0d8cc)',
+  marginBottom: 8,
+}
 
 // --- Overlay hotkey -------------------------------------------------------
 // Scalpel keeps the overlay toggle with its app macros, as the action
@@ -84,7 +96,7 @@ function HotkeyBox({ ctx, clickDismiss }: { ctx: ScalpelPluginContext; clickDism
 
   return (
     <div style={box}>
-      <div style={{ fontWeight: 600, marginBottom: 6 }}>Hotkey</div>
+      <div style={heading}>Hotkey</div>
       <div style={{ color: dim, marginBottom: 8, lineHeight: 1.5 }}>
         Press it while the <b>Runeshape Combinations</b> list is open to show a price next to each reward; press it again
         {clickDismiss ? ', Esc, or click in the game' : ' or Esc'} to hide them. It is the same key as <b>Toggle Rune Price Checker</b> in
@@ -97,7 +109,11 @@ function HotkeyBox({ ctx, clickDismiss }: { ctx: ScalpelPluginContext; clickDism
           <HotkeyField value={hotkey} onChange={(v) => void bind(v)} placeholder="Click to set a hotkey" />
         </div>
       )}
-      {error && <div style={{ color: '#ff6b6b', marginTop: 6 }}>{error}</div>}
+      {error && (
+        <div style={{ marginTop: 8 }}>
+          <ErrorBanner message={error} inline />
+        </div>
+      )}
     </div>
   )
 }
@@ -123,67 +139,68 @@ function DisplayBox({ ctx, clickDismiss }: { ctx: ScalpelPluginContext; clickDis
     void ctx.storage.set(storageKey, value)
   }
   if (!cfg) return null
+  const icons = currencyIcons(ctx.getPoeVersion())
   return (
     <>
       <div style={box}>
-        <div style={{ fontWeight: 600, marginBottom: 6 }}>Currency</div>
-        <div style={{ color: dim, marginBottom: 8, lineHeight: 1.5 }}>
+        <div style={heading}>Currency</div>
+        <div style={{ color: dim, marginBottom: 10, lineHeight: 1.5 }}>
           The currency prices are shown in. Rates come from the same poe.ninja snapshot as Scalpel's Price Check, for the league selected in
           Scalpel.
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 520 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {CURRENCIES.map((c) => (
-            <label key={c} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', cursor: 'pointer' }}>
-              <input type="radio" name="currency" checked={cfg.currency === c} onChange={() => set('currency', STORAGE_CURRENCY, c)} style={{ marginTop: 3 }} />
-              <span>
-                <span style={{ display: 'block' }}>{c === 'auto' ? 'Auto' : CURRENCY_LABEL[c]}</span>
-                <span style={{ display: 'block', color: dim, fontSize: 11 }}>{CURRENCY_TEXT[c]}</span>
-              </span>
-            </label>
+            <FilterChip
+              key={c}
+              label={c === 'auto' ? 'Auto' : CURRENCY_LABEL[c]}
+              icon={c === 'auto' ? undefined : icons[c]}
+              active={cfg.currency === c}
+              solidInactive
+              onClick={() => set('currency', STORAGE_CURRENCY, c)}
+            />
           ))}
         </div>
+        <div style={{ color: dim, fontSize: 11, lineHeight: 1.5, marginTop: 8 }}>{CURRENCY_TEXT[cfg.currency]}</div>
       </div>
       <div style={box}>
-        <div style={{ fontWeight: 600, marginBottom: 6 }}>Labels</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', cursor: 'pointer' }}>
-            <input type="checkbox" checked={cfg.showUnit} onChange={(e) => set('showUnit', STORAGE_SHOW_UNIT, e.target.checked)} style={{ marginTop: 3 }} />
-            <span>
-              <span style={{ display: 'block' }}>Show the price of one item</span>
-              <span style={{ display: 'block', color: dim, fontSize: 11 }}>For stacks such as "6x", add the single-item price after the total.</span>
-            </span>
-          </label>
-          <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', cursor: 'pointer' }}>
-            <input
-              type="checkbox"
+        <div style={heading}>Labels</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div>
+            <SettingToggleBox
+              label="Show the price of one item"
+              checked={cfg.showUnit}
+              onChange={(v) => set('showUnit', STORAGE_SHOW_UNIT, v)}
+              inlineLabel
+            />
+            <div style={{ color: dim, fontSize: 11, marginTop: 4 }}>For stacks such as "6x", add the single-item price after the total.</div>
+          </div>
+          <div>
+            <SettingToggleBox
+              label="Highlight the most valuable reward"
               checked={cfg.highlightBest}
-              onChange={(e) => set('highlightBest', STORAGE_HIGHLIGHT, e.target.checked)}
-              style={{ marginTop: 3 }}
+              onChange={(v) => set('highlightBest', STORAGE_HIGHLIGHT, v)}
+              inlineLabel
             />
-            <span>
-              <span style={{ display: 'block' }}>Highlight the most valuable reward</span>
-              <span style={{ display: 'block', color: dim, fontSize: 11 }}>Draws its price in green. Unpriced rewards show ??? in orange.</span>
-            </span>
-          </label>
-          <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', cursor: 'pointer' }}>
-            <input
-              type="checkbox"
+            <div style={{ color: dim, fontSize: 11, marginTop: 4 }}>Draws its price in green. Unpriced rewards show ??? in orange.</div>
+          </div>
+          <div>
+            <SettingToggleBox
+              label="Close overlay when clicking in game"
               checked={cfg.dismissOnClick}
-              onChange={(e) => set('dismissOnClick', STORAGE_DISMISS_CLICK, e.target.checked)}
-              style={{ marginTop: 3 }}
+              onChange={(v) => set('dismissOnClick', STORAGE_DISMISS_CLICK, v)}
+              inlineLabel
             />
-            <span>
-              <span style={{ display: 'block' }}>Close overlay when clicking in game</span>
-              <span style={{ display: 'block', color: dim, fontSize: 11 }}>Clicking anywhere in the game hides the prices.</span>
-              {cfg.dismissOnClick !== clickDismiss && (
-                <span style={{ display: 'block', color: '#ff9a3c', fontSize: 11 }}>Restart Scalpel to apply this change.</span>
-              )}
-            </span>
-          </label>
+            <div style={{ color: dim, fontSize: 11, marginTop: 4 }}>Clicking anywhere in the game hides the prices.</div>
+            {cfg.dismissOnClick !== clickDismiss && (
+              <div style={{ color: 'var(--warn, #e67e22)', fontSize: 11, marginTop: 4 }}>Restart Scalpel to apply this change.</div>
+            )}
+          </div>
         </div>
-        <div style={{ marginTop: 10 }}>
-          <button
+        <div style={{ marginTop: 12 }}>
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => {
               setCfg(DEFAULT_CONFIG)
               void ctx.storage.set(STORAGE_CURRENCY, DEFAULT_CONFIG.currency)
@@ -191,10 +208,9 @@ function DisplayBox({ ctx, clickDismiss }: { ctx: ScalpelPluginContext; clickDis
               void ctx.storage.set(STORAGE_HIGHLIGHT, DEFAULT_CONFIG.highlightBest)
               void ctx.storage.set(STORAGE_DISMISS_CLICK, DEFAULT_CONFIG.dismissOnClick)
             }}
-            style={linkButton}
           >
             Reset to defaults
-          </button>
+          </Button>
         </div>
       </div>
     </>
@@ -237,16 +253,30 @@ export function Panel({ ctx, clickDismiss }: { ctx: ScalpelPluginContext; clickD
       {/* What the last overlay run saw: for troubleshooting, developer mode only. */}
       {dev && (
         <div style={box}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-            <span style={{ fontWeight: 600 }}>Last reading</span>
-            <button type="button" onClick={reloadLog} style={linkButton}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <span style={{ ...heading, marginBottom: 0 }}>Last reading</span>
+            <Button type="button" variant="ghost" size="sm" onClick={reloadLog}>
               Refresh
-            </button>
+            </Button>
           </div>
           {last ? (
             <>
-              <div style={{ color: dim, marginBottom: 6 }}>{new Date(last.at).toLocaleString()}</div>
-              <pre style={{ margin: 0, fontSize: 11, whiteSpace: 'pre-wrap', userSelect: 'text' }}>{last.log.join('\n')}</pre>
+              <div style={{ color: dim, fontSize: 11, marginBottom: 6 }}>{new Date(last.at).toLocaleString()}</div>
+              <pre
+                style={{
+                  margin: 0,
+                  fontSize: 11,
+                  whiteSpace: 'pre-wrap',
+                  userSelect: 'text',
+                  background: 'var(--bg-solid, #171821)',
+                  border: '1px solid var(--border, rgba(56, 56, 77, 0.5))',
+                  borderRadius: 6,
+                  padding: 10,
+                  fontFamily: "var(--font-mono, 'Consolas', 'Cascadia Code', monospace)",
+                }}
+              >
+                {last.log.join('\n')}
+              </pre>
             </>
           ) : (
             <div style={{ color: dim }}>No reading yet.</div>
