@@ -50,7 +50,7 @@ function hostApi(): HostApi | null {
   return api?.getSettings && api.setSetting ? (api as HostApi) : null
 }
 
-function HotkeyBox({ ctx }: { ctx: ScalpelPluginContext }) {
+function HotkeyBox({ ctx, clickDismiss }: { ctx: ScalpelPluginContext; clickDismiss: boolean }) {
   const action = `plugin-overlay:${ctx.pluginId}`
   const api = hostApi()
   const [hotkey, setHotkey] = useState<string | null>(null)
@@ -86,8 +86,9 @@ function HotkeyBox({ ctx }: { ctx: ScalpelPluginContext }) {
     <div style={box}>
       <div style={{ fontWeight: 600, marginBottom: 6 }}>Hotkey</div>
       <div style={{ color: dim, marginBottom: 8, lineHeight: 1.5 }}>
-        Press it while the <b>Runeshape Combinations</b> list is open to show a price next to each reward; press it again, Esc, or click
-        away to hide them. It is the same key as <b>Toggle Rune Price Checker</b> in Settings → Macros.
+        Press it while the <b>Runeshape Combinations</b> list is open to show a price next to each reward; press it again
+        {clickDismiss ? ', Esc, or click in the game' : ' or Esc'} to hide them. It is the same key as <b>Toggle Rune Price Checker</b> in
+        Settings → Macros.
       </div>
       {!api ? (
         <div style={{ color: dim }}>Bind it in Settings → Macros.</div>
@@ -110,7 +111,9 @@ const CURRENCY_TEXT: Record<Currency, string> = {
   divine: 'Every price in divine orbs.',
 }
 
-function DisplayBox({ ctx }: { ctx: ScalpelPluginContext }) {
+/** `clickDismiss` is the click setting Scalpel was started with: Scalpel takes
+ *  it once, when the plugin starts, so a change needs a restart. */
+function DisplayBox({ ctx, clickDismiss }: { ctx: ScalpelPluginContext; clickDismiss: boolean }) {
   const [cfg, setCfg] = useState<Config | null>(null)
   useEffect(() => {
     void loadConfig(ctx).then(setCfg)
@@ -171,9 +174,10 @@ function DisplayBox({ ctx }: { ctx: ScalpelPluginContext }) {
             />
             <span>
               <span style={{ display: 'block' }}>Close overlay when clicking in game</span>
-              <span style={{ display: 'block', color: dim, fontSize: 11 }}>
-                Clicking anywhere in the game hides the prices. Restart Scalpel after changing.
-              </span>
+              <span style={{ display: 'block', color: dim, fontSize: 11 }}>Clicking anywhere in the game hides the prices.</span>
+              {cfg.dismissOnClick !== clickDismiss && (
+                <span style={{ display: 'block', color: '#ff9a3c', fontSize: 11 }}>Restart Scalpel to apply this change.</span>
+              )}
             </span>
           </label>
         </div>
@@ -216,7 +220,7 @@ function useDeveloperMode(): boolean {
   return dev
 }
 
-export function Panel({ ctx }: { ctx: ScalpelPluginContext }) {
+export function Panel({ ctx, clickDismiss }: { ctx: ScalpelPluginContext; clickDismiss: boolean }) {
   const [last, setLast] = useState<LastLog | null>(null)
   const dev = useDeveloperMode()
   const reloadLog = () =>
@@ -228,8 +232,8 @@ export function Panel({ ctx }: { ctx: ScalpelPluginContext }) {
 
   return (
     <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12, overflow: 'auto', height: '100%' }}>
-      <HotkeyBox ctx={ctx} />
-      <DisplayBox ctx={ctx} />
+      <HotkeyBox ctx={ctx} clickDismiss={clickDismiss} />
+      <DisplayBox ctx={ctx} clickDismiss={clickDismiss} />
       {/* What the last overlay run saw: for troubleshooting, developer mode only. */}
       {dev && (
         <div style={box}>
