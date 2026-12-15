@@ -73,14 +73,21 @@ export function findRows(img: RgbaImage): Row[] {
   const minRun = Math.round(H * 0.25)
   const gap = Math.max(2, Math.round(H * 0.006))
 
-  // Plate lines: image rows with a long plate run.
+  // Plate lines: image rows with a long plate run. Text and icons across a
+  // plate leave shorter runs; the dark page between plates leaves almost none.
+  const weakRun = Math.round(H * 0.05)
   const runs: ([number, number] | null)[] = []
+  const weak: boolean[] = []
   for (let y = 0; y < H; y++) {
     const r = longestRun(img, y, 0, xb, gap)
     runs.push(r[1] - r[0] >= minRun ? r : null)
+    weak.push(r[1] - r[0] >= weakRun)
   }
 
-  // Bands of consecutive plate lines (a line or two of text may break one).
+  // Bands of consecutive plate lines. Lines through a plate's text or icons
+  // neither end a band nor extend it: on a short row they can cut the plate
+  // lines for longer than `gap`. Only lines with next to no plate count as a
+  // break.
   const bands: Band[] = []
   let cur: Band | null = null
   let miss = 0
@@ -95,7 +102,7 @@ export function findRows(img: RgbaImage): Row[] {
         bands.push(cur)
       }
       miss = 0
-    } else miss++
+    } else if (!weak[y]) miss++
   }
 
   const minH = H * 0.025
