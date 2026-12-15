@@ -7,6 +7,7 @@ import {
   type LastLog,
   loadConfig,
   STORAGE_CURRENCY,
+  STORAGE_DISMISS_CLICK,
   STORAGE_HIGHLIGHT,
   STORAGE_LAST_LOG,
   STORAGE_SHOW_UNIT,
@@ -85,8 +86,8 @@ function HotkeyBox({ ctx }: { ctx: ScalpelPluginContext }) {
     <div style={box}>
       <div style={{ fontWeight: 600, marginBottom: 6 }}>Hotkey</div>
       <div style={{ color: dim, marginBottom: 8, lineHeight: 1.5 }}>
-        Press it while the <b>Runeshape Combinations</b> list is open to show a price next to each reward; press it again or Esc to hide
-        them. It is the same key as <b>Toggle Rune Price Checker</b> in Settings → Macros.
+        Press it while the <b>Runeshape Combinations</b> list is open to show a price next to each reward; press it again, Esc, or click
+        away to hide them. It is the same key as <b>Toggle Rune Price Checker</b> in Settings → Macros.
       </div>
       {!api ? (
         <div style={{ color: dim }}>Bind it in Settings → Macros.</div>
@@ -161,6 +162,20 @@ function DisplayBox({ ctx }: { ctx: ScalpelPluginContext }) {
               <span style={{ display: 'block', color: dim, fontSize: 11 }}>Draws its price in green. Unpriced rewards show ??? in orange.</span>
             </span>
           </label>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={cfg.dismissOnClick}
+              onChange={(e) => set('dismissOnClick', STORAGE_DISMISS_CLICK, e.target.checked)}
+              style={{ marginTop: 3 }}
+            />
+            <span>
+              <span style={{ display: 'block' }}>Close overlay when clicking in game</span>
+              <span style={{ display: 'block', color: dim, fontSize: 11 }}>
+                Clicking anywhere in the game hides the prices. Restart Scalpel after changing.
+              </span>
+            </span>
+          </label>
         </div>
         <div style={{ marginTop: 10 }}>
           <button
@@ -170,6 +185,7 @@ function DisplayBox({ ctx }: { ctx: ScalpelPluginContext }) {
               void ctx.storage.set(STORAGE_CURRENCY, DEFAULT_CONFIG.currency)
               void ctx.storage.set(STORAGE_SHOW_UNIT, DEFAULT_CONFIG.showUnit)
               void ctx.storage.set(STORAGE_HIGHLIGHT, DEFAULT_CONFIG.highlightBest)
+              void ctx.storage.set(STORAGE_DISMISS_CLICK, DEFAULT_CONFIG.dismissOnClick)
             }}
             style={linkButton}
           >

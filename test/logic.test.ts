@@ -5,7 +5,7 @@ import { parseReward } from '../src/parse'
 import type { Reading } from '../src/analyze'
 import { priceLabels } from '../src/labels'
 import { convert, formatAmount, priceBook } from '../src/prices'
-import { DEFAULT_CONFIG } from '../src/settings'
+import { cleanConfig, DEFAULT_CONFIG } from '../src/settings'
 import { busiestPair, type Pair } from '../src/volume'
 
 const entries = (JSON.parse(readFileSync('testdata/prices.json', 'utf-8')) as { entries: PriceEntry[] }).entries
@@ -105,5 +105,12 @@ describe('auto currency by volume', () => {
     const busiest = new Map([["Blacksmith's Whetstone", busiestPair(WHETSTONE_PAIRS)]])
     const { labels } = priceLabels(readings, book, { ...DEFAULT_CONFIG, currency: 'exalted' }, busiest)
     expect(labels[0].text).toMatch(/ ex$/)
+  })
+})
+
+describe('cleanConfig', () => {
+  it('defaults dismissOnClick to true and respects false', () => {
+    expect(cleanConfig(null, null, null).dismissOnClick).toBe(true)
+    expect(cleanConfig(null, null, null, false).dismissOnClick).toBe(false)
   })
 })

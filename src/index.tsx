@@ -2,6 +2,7 @@ import type { RegisterOverlayOptions, ScalpelPluginContext } from '@scalpelpoe/p
 import { createRoot } from 'react-dom/client'
 import { mountOverlay } from './overlay'
 import { Panel } from './Panel'
+import { loadConfig } from './settings'
 
 /** An Expedition-style swirl, drawn in lines to fill the 16 px toolbar slot like
  *  Scalpel's own icons (icon.svg, the solid banner, is for the plugin lists). */
@@ -10,7 +11,9 @@ export const ICON =
   '<circle cx="24" cy="24" r="4" fill="currentColor" stroke="none"/>' +
   '<path d="M24 16Q27 4.5 42 5" transform="rotate(0 24 24)"/><path d="M24 16Q27 4.5 42 5" transform="rotate(72 24 24)"/><path d="M24 16Q27 4.5 42 5" transform="rotate(144 24 24)"/><path d="M24 16Q27 4.5 42 5" transform="rotate(216 24 24)"/><path d="M24 16Q27 4.5 42 5" transform="rotate(288 24 24)"/></svg>'
 
-export default function activate(ctx: ScalpelPluginContext): void {
+export default async function activate(ctx: ScalpelPluginContext): Promise<void> {
+  const cfg = await loadConfig(ctx)
+
   ctx.registerTab({
     label: 'Runes',
     icon: ICON,
@@ -22,14 +25,15 @@ export default function activate(ctx: ScalpelPluginContext): void {
     },
   })
 
-  // dismissOnEscape is newer than the published SDK types (Scalpel 1.0.7 has it):
-  // Esc closes the runeshape list in game, so it closes the prices too.
-  const opts: RegisterOverlayOptions & { dismissOnEscape?: boolean } = {
+  // dismissOnEscape / dismissOnGameClick are newer than the published SDK types:
+  // Esc or clicking away in game closes the prices.
+  const opts: RegisterOverlayOptions & { dismissOnEscape?: boolean; dismissOnGameClick?: boolean } = {
     title: 'Rune Price Checker',
     icon: ICON,
     hotkeyLabel: 'Toggle Rune Price Checker',
     mode: 'annotation',
     dismissOnEscape: true,
+    dismissOnGameClick: cfg.dismissOnClick,
   }
   ctx.registerOverlay(opts, (container) => mountOverlay(ctx, container))
 }
