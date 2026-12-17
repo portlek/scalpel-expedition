@@ -45,7 +45,8 @@ const srgb = (l: number) => 255 * (l <= 0.0031308 ? 12.92 * l : 1.055 * Math.min
  *  brighter in linear light, clipped at white: the plates go white and the
  *  page turns the beige the plates were. Each value is taken back to the
  *  colour the game drew, and a clipped one to every colour from its least
- *  up: a pixel is plate when some colour in that range is. */
+ *  up: a pixel is plate when some colour in that range is. A `gain` below 1
+ *  does the same for a picture darker than usual. */
 function classify(img: RgbaImage, xb: number, gain: number): Uint8Array {
   const lo = Uint8Array.from({ length: 256 }, (_, v) => Math.round(srgb(lin(v) / gain)))
   const hi = Uint8Array.from({ length: 256 }, (_, v) => (v === 255 ? 255 : lo[v]))
@@ -112,22 +113,32 @@ interface Band {
 const bandX0 = (b: Band) => median(b.runs.map((r) => r[0]))
 const bandX1 = (b: Band) => median(b.runs.map((r) => r[1]))
 
-/** Tone gains tried for a frame captured with HDR on (classify). */
-const GAINS = [1, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5, 4, 5]
+/** Tone gains tried (classify), the first winning a tie: the colours as they
+ *  are, then a darker picture (some players' plates are barely light enough to
+ *  pass for plates), then a brighter one (HDR on). */
+const GAINS = [1, 0.85, 0.7, 0.55, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5, 4, 5]
 
-/** The reward rows, top to bottom, and the HDR gain they were found at
- *  (1 without HDR): the gain that finds the most rows, the least of those
- *  that tie. No rows when the list is not on screen. */
+/** The reward rows, top to bottom, and the tone gain they were found at (1
+ *  for the usual colours, less for a darker picture, more with HDR on): the
+ *  gain that finds the most rows, and all of each. No rows when the list is
+ *  not on screen. */
 export function findList(img: RgbaImage): { rows: Row[]; gain: number } {
   let best = { rows: [] as Row[], gain: 1 }
+  let bestH = 0
   for (const gain of GAINS) {
     const rows = findRows(img, gain)
-    if (rows.length > best.rows.length) best = { rows, gain }
+    const h = rows.reduce((sum, r) => sum + r.y1 - r.y0, 0)
+    // As many rows but clearly taller: the gain before saw only part of the
+    // plates, which can cut their text.
+    if (rows.length > best.rows.length || (rows.length === best.rows.length && h > bestH * 1.15)) {
+      best = { rows, gain }
+      bestH = h
+    }
   }
   return best
 }
 
-/** The reward rows, top to bottom, with the HDR gain `gain` (classify).
+/** The reward rows, top to bottom, with the tone gain `gain` (classify).
  *  Empty when the list is not on screen. */
 export function findRows(img: RgbaImage, gain = 1): Row[] {
   const H = img.height

@@ -141,7 +141,8 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
           (snap.updatedAt ? ` from ${new Date(snap.updatedAt).toLocaleTimeString()}` : ' (not fetched yet)') +
           `, 1 div = ${book.rates.divine?.toFixed(1) ?? '?'} ${book.base}, 1 chaos = ${book.rates.chaos?.toFixed(2) ?? '?'} ${book.base}`,
       )
-      if (gain !== 1) log.push(`HDR: colours read as ${gain}x brighter than the game drew them`)
+      if (gain > 1) log.push(`HDR: colours read as ${gain}x brighter than the game drew them`)
+      if (gain < 1) log.push(`dark picture: colours read as ${gain}x as bright as usual`)
       log.push(`time: capture ${ms(t0, tCap)}, OCR start ${ms(tCap, tOcr)}, reading ${ms(tOcr, tEnd)} (${WORKERS} workers, ${captured})`)
       void ctx.storage.set(STORAGE_LAST_LOG, { at: Date.now(), log })
     } catch (e) {

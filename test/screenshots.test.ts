@@ -19,6 +19,8 @@ import { DEFAULT_CONFIG } from '../src/settings'
 
 /** Expected rewards, top to bottom, as "stack x poe.ninja name". */
 const CASES: Record<string, string[]> = {
+  // Issue #3, cropped: plates barely light enough to pass for plates.
+  'runeshape5-crop': ['1x Greater Inspiration Rune', '1x Greater Mind Rune', '1x Greater Rebirth Rune'],
   // In-game 2026-12-15, cropped: a short row's text and icons cut its plate
   // lines for longer than a plain break, splitting it into two short bands.
   'runeshape4-crop': [
@@ -51,6 +53,9 @@ const CASES: Record<string, string[]> = {
 }
 
 const entries = (JSON.parse(readFileSync('testdata/prices.json', 'utf-8')) as { entries: PriceEntry[] }).entries
+// On runeshape5 but not in the snapshot: a stand-in entry (not a real price),
+// so the test checks the reading and not the nearest other name.
+entries.push({ ...entries.find((e) => e.name === 'Greater Mind Rune')!, name: 'Greater Rebirth Rune' })
 
 let workers: Worker[] = []
 let ocr: Ocr
@@ -77,6 +82,7 @@ afterAll(async () => {
 
 /** Crops are pasted where the list sits on a full frame: [frame w, h, x, y]. */
 const PLACE: Record<string, [number, number, number, number]> = {
+  'runeshape5-crop': [2560, 1440, 0, 160],
   'runeshape2-crop': [2560, 1440, 484, 177],
   'runeshape3-crop': [1920, 1080, 0, 0],
   'runeshape4-crop': [1920, 1080, 0, 410],
@@ -163,6 +169,26 @@ describe('HDR', () => {
         const { rows, gain: found } = findList(img)
         expect(found).toBeGreaterThan(1)
         const readings = await readRewards(img, ocr, rows)
+        const got = readings.map((r) => {
+          const m = r.reward && book.find(r.reward.name)
+          return r.reward && m ? `${r.reward.stack}x ${m.name}` : `?? ${r.text}`
+        })
+        expect(got).toEqual(expected)
+      }, 60_000)
+    }
+  }
+})
+
+describe('dark picture', () => {
+  // Issue #3: a picture a little darker than the plates' usual colours had no
+  // rows at all.
+  const book = priceBook(entries, 2)
+  for (const k of [0.9, 0.8]) {
+    for (const [name, expected] of Object.entries(CASES)) {
+      it(`${name} at ${k}x`, async () => {
+        const img = await load(name)
+        for (let i = 0; i < img.data.length; i++) if (i % 4 !== 3) img.data[i] *= k
+        const readings = await readRewards(img, ocr)
         const got = readings.map((r) => {
           const m = r.reward && book.find(r.reward.name)
           return r.reward && m ? `${r.reward.stack}x ${m.name}` : `?? ${r.text}`
