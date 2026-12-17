@@ -16,6 +16,7 @@ import { priceLabels, renderSvg, roughMeasure } from '../src/labels'
 import { currencyIcons, priceBook } from '../src/prices'
 import { findList, findRows } from '../src/rows'
 import { DEFAULT_CONFIG } from '../src/settings'
+import { steadyFrame } from '../src/steady'
 
 /** Expected rewards, top to bottom, as "stack x poe.ninja name". */
 const CASES: Record<string, string[]> = {
@@ -253,5 +254,40 @@ describe('rows', () => {
     const { rows } = findList(await load('runeshape8-crop'))
     expect(rows.map((r) => r.y0).filter((y) => y < 175)).toEqual([])
     expect(rows.length).toBeGreaterThanOrEqual(3)
+  })
+})
+
+describe('half-drawn frames', () => {
+  // In-game 2026-12-17: one capture in about fifty had the game world where
+  // part of the list should be, and the rows there got no label.
+  const torn = (img: RgbaImage, y0: number, y1: number): RgbaImage => {
+    const data = img.data.slice()
+    for (let i = y0 * img.width * 4; i < y1 * img.width * 4; i++) if (i % 4 !== 3) data[i] = 40
+    return { ...img, data }
+  }
+  const feed = (frames: RgbaImage[]) => async () => frames.shift() ?? null
+
+  it('keeps the first frame when the next one agrees', async () => {
+    const img = await load('runeshape7-crop')
+    const r = await steadyFrame(img, feed([img, img, img]))
+    expect(r.rows).toHaveLength(11)
+    expect(r.frames).toBe(2)
+  })
+  it('moves on from a half-drawn frame', async () => {
+    const img = await load('runeshape7-crop')
+    const r = await steadyFrame(torn(img, 460, 610), feed([img, img, img]))
+    expect(r.img).toBe(img)
+    expect(r.rows).toHaveLength(11)
+    expect(r.frames).toBe(3)
+  })
+  it('ignores a half-drawn frame after a whole one', async () => {
+    const img = await load('runeshape7-crop')
+    const r = await steadyFrame(img, feed([torn(img, 460, 610), img, img]))
+    expect(r.img).toBe(img)
+    expect(r.rows).toHaveLength(11)
+  })
+  it('makes do when no more frames come', async () => {
+    const img = await load('runeshape7-crop')
+    expect((await steadyFrame(img, feed([]))).rows).toHaveLength(11)
   })
 })

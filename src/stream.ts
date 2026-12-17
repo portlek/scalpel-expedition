@@ -11,6 +11,7 @@
  */
 
 import type { RgbaImage } from './image'
+import { type SteadyFrame, steadyFrame } from './steady'
 
 interface SourceInfo {
   sourceId: string
@@ -26,6 +27,9 @@ interface ScreenApi {
 /** Frames taller than this are scaled down (the analysis needs no more). */
 const MAX_HEIGHT = 1080
 
+/** How long to wait for another frame of a running stream. */
+const NEXT_FRAME_MS = 200
+
 let cached: SourceInfo | null = null
 let watching = false
 
@@ -38,13 +42,13 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<T>((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))])
 }
 
-export interface StreamFrame {
-  img: RgbaImage
+export interface StreamFrame extends SteadyFrame {
   /** Frame px per game CSS px. */
   scale: number
 }
 
-/** One frame of the game's client area, or null if the stream is unavailable. */
+/** One whole frame of the game's client area (steadyFrame), or null if the
+ *  stream is unavailable. */
 export async function grabGameFrame(): Promise<StreamFrame | null> {
   const api = screenApi()
   if (!api || !navigator.mediaDevices?.getUserMedia) return null
@@ -76,14 +80,13 @@ export async function grabGameFrame(): Promise<StreamFrame | null> {
     video.srcObject = stream
     await withTimeout(video.play(), 3000)
     // Wait for a decoded frame, not just metadata.
-    await withTimeout(
+    const v = video as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number }
+    const decoded = () =>
       new Promise<void>((resolve) => {
-        const v = video as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number }
         if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => resolve())
         else video.addEventListener('loadeddata', () => resolve(), { once: true })
-      }),
-      3000,
-    )
+      })
+    await withTimeout(decoded(), 3000)
     const fw = video.videoWidth
     const fh = video.videoHeight
     if (!fw || !fh) return null
@@ -103,10 +106,21 @@ export async function grabGameFrame(): Promise<StreamFrame | null> {
     canvas.height = h
     const g = canvas.getContext('2d', { willReadFrequently: true })
     if (!g) return null
-    g.drawImage(video, ox, oy, cw, ch, 0, 0, w, h)
-    const data = g.getImageData(0, 0, w, h).data
+    const grab = (): RgbaImage => {
+      g.drawImage(video, ox, oy, cw, ch, 0, 0, w, h)
+      return { width: w, height: h, data: g.getImageData(0, 0, w, h).data }
+    }
+    const steady = await steadyFrame(grab(), async () => {
+      if (!v.requestVideoFrameCallback) return null
+      try {
+        await withTimeout(decoded(), NEXT_FRAME_MS)
+        return grab()
+      } catch {
+        return null // nothing new on screen
+      }
+    })
     video.srcObject = null
-    return { img: { width: w, height: h, data }, scale: w / info.gameSize.w }
+    return { ...steady, scale: w / info.gameSize.w }
   } catch {
     return null
   } finally {

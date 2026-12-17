@@ -7,7 +7,7 @@ import type { RgbaImage } from './image'
 import { canvasMeasure, type Label, matchedNames, priceLabels, renderSvg } from './labels'
 import { type Ocr, ocrPool, tesseractOcr } from './ocr'
 import { currencyIcons, priceBook } from './prices'
-import { findList } from './rows'
+import { findList, type Row } from './rows'
 import { loadConfig, STORAGE_LAST_LOG } from './settings'
 import { grabGameFrame } from './stream'
 import { busiestPairs } from './volume'
@@ -52,18 +52,19 @@ const READ_WIDTH = 1.0
 /** One frame of the game. A media-stream frame is preferred (captured off
  *  Scalpel's main process, so the mouse does not stall); the fallback
  *  `captureGameWindow` takes only the left part of the window. */
-async function captureGame(ctx: ScalpelPluginContext): Promise<{ img: RgbaImage; frame: Frame; captured: string } | null> {
+async function captureGame(ctx: ScalpelPluginContext): Promise<{ img: RgbaImage; rows: Row[]; gain: number; frame: Frame; captured: string } | null> {
   const t = await grabGameFrame()
   if (t) {
-    const { img } = t
-    return { img, frame: { width: img.width, height: img.height, scale: t.scale, origin: { x: 0, y: 0 } }, captured: `stream ${img.width}x${img.height}` }
+    const { img, rows, gain, frames } = t
+    return { img, rows, gain, frame: { width: img.width, height: img.height, scale: t.scale, origin: { x: 0, y: 0 } }, captured: `stream ${img.width}x${img.height}, ${frames} frames` }
   }
   const full = await ctx.captureGameWindow({ x: 0, y: 0, width: 1, height: 1 })
   if (!full) return null
   const { width: gw, height: gh } = full.gameSize
   const cap = await ctx.captureGameWindow({ x: 0, y: 0, width: Math.min(gw, Math.round(gh * READ_WIDTH)), height: gh })
   if (!cap) return null
-  return { img: { width: cap.width, height: cap.height, data: cap.pixels }, frame: cap, captured: `area ${cap.width}x${cap.height}` }
+  const img = { width: cap.width, height: cap.height, data: cap.pixels }
+  return { img, ...findList(img), frame: cap, captured: `area ${cap.width}x${cap.height}` }
 }
 
 /** The host's poe.ninja snapshot; fetched now if the host has none yet. */
@@ -112,10 +113,9 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
     const tCap = performance.now()
     if (id !== run) return
     if (!got) return // PoE not focused
-    const { img, frame, captured } = got
+    const { img, rows, gain, frame, captured } = got
 
     // Rows come from pixel colours alone: mark them at once while OCR runs.
-    const { rows, gain } = findList(img)
     if (!rows.length) {
       message('Rune Price Checker: no Runeshape Combinations list on screen')
       void ctx.storage.set(STORAGE_LAST_LOG, { at: Date.now(), log: [`no rows found (${captured})`] })

@@ -127,20 +127,28 @@ const NEAR_GAIN = 1.35
  *  filled in from the gains near it. No rows when the list is not on screen. */
 export function findList(img: RgbaImage): { rows: Row[]; gain: number } {
   let best = { rows: [] as Row[], gain: 1 }
+  let bestN = 0
   let bestH = 0
   const found = GAINS.map((gain) => ({ gain, rows: findRows(img, gain) }))
   for (const { gain, rows } of found) {
+    const n = rows.filter(hasTextLine).length
     const h = rows.reduce((sum, r) => sum + r.y1 - r.y0, 0)
     // As many rows but clearly taller: the gain before saw only part of the
     // plates, which can cut their text.
-    if (rows.length > best.rows.length || (rows.length === best.rows.length && h > bestH * 1.15)) {
+    if (n > bestN || (n === bestN && rows.length >= best.rows.length && h > bestH * 1.15)) {
       best = { rows, gain }
+      bestN = n
       bestH = h
     }
   }
   const near = found.filter((f) => f.gain !== best.gain && Math.max(f.gain / best.gain, best.gain / f.gain) <= NEAR_GAIN)
   return { rows: near.reduce((rows, f) => fillIn(rows, f.rows, img.height), best.rows), gain: best.gain }
 }
+
+/** Whether the row's text was told apart from its plate. At a gain too far off,
+ *  the plate runs on into the page beside it, and the dark edge between them
+ *  passes for text as tall as the plate. */
+const hasTextLine = (r: Row) => r.textY1 - r.textY0 < (r.y1 - r.y0) * 0.8
 
 /** `rows` with what `others`, the same list at another gain, has more of. The
  *  plates of one frame are not equally bright (the list fades out at its
