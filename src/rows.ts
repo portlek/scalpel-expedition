@@ -157,7 +157,11 @@ function fillIn(rows: Row[], others: Row[], H: number): Row[] {
   const slack = H * 0.005
   // Two rows of the other gain inside one of ours: ours is both in one.
   const kept = rows.filter((r) => same.filter((o) => o.y0 >= r.y0 - slack && o.y1 <= r.y1 + slack).length < 2)
-  const more = same.filter((o) => kept.every((r) => o.y1 <= r.y0 || o.y0 >= r.y1))
+  // Above the first row, a plate of another height is one cut by the list's top.
+  const cut = (o: Row) =>
+    kept.length > 0 &&
+    kept.every((r) => o.y0 < r.y0 && Math.abs(o.y1 - o.y0 - (r.y1 - r.y0)) > (r.y1 - r.y0) * 0.15)
+  const more = same.filter((o) => kept.every((r) => o.y1 <= r.y0 || o.y0 >= r.y1) && !cut(o))
   return [...kept, ...more].sort((a, b) => a.y0 - b.y0)
 }
 

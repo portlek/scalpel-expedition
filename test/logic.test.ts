@@ -46,6 +46,18 @@ describe('priceBook', () => {
   it('rejects unknown names', () => {
     expect(book.find('Hello World')).toBeNull()
   })
+  it('never shows the price of a similar item', () => {
+    // In game 2026-12-17: the first has no price on poe.ninja, the second has.
+    expect(book.find('Greater Charging Rune')?.name).toBe('Greater Charging Rune')
+    expect(book.find('Lesser Charging Rune')).toBeNull()
+    expect(book.find('Greater Rebirth Rune')).toBeNull()
+  })
+  it('reads through the OCR slips seen in game', () => {
+    expect(book.find('Sagawal’s Rune of the Sky')?.name).toBe("Saqawal's Rune of the Sky")
+    expect(book.find('Ln Courtesan Mannan’s Rune of Cruelty')?.name).toBe("Courtesan Mannan's Rune of Cruelty")
+    expect(book.find('Wardine Rune of Hollowing')?.name).toBe('Warding Rune of Hollowing')
+    expect(book.find('x Thrud’s Might')?.name).toBe("Thrud's Might")
+  })
   it('converts to the chosen currency', () => {
     const v = book.find("Blacksmith's Whetstone")!.value * 6
     expect(convert(book, v, 'exalted').unit).toBe('exalted')

@@ -103,6 +103,7 @@ const PLACE: Record<string, [number, number, number, number]> = {
   'runeshape4-crop': [1920, 1080, 0, 410],
   'runeshape6-crop': [1920, 1080, 0, 120],
   'runeshape7-crop': [1920, 1080, 0, 120],
+  'runeshape8-crop': [1920, 1080, 0, 95],
 }
 
 async function load(name: string): Promise<RgbaImage> {
@@ -244,5 +245,13 @@ describe('rows', () => {
       expect(rows).toHaveLength(tops.length)
       rows.forEach((r, i) => expect(Math.abs(r.y0 - tops[i])).toBeLessThanOrEqual(2))
     }
+  })
+
+  // In-game 2026-12-17, cropped: the row scrolled halfway out at the top was
+  // filled in and drew a "???" label.
+  it('leaves out a row cut by the top of the list', async () => {
+    const { rows } = findList(await load('runeshape8-crop'))
+    expect(rows.map((r) => r.y0).filter((y) => y < 175)).toEqual([])
+    expect(rows.length).toBeGreaterThanOrEqual(3)
   })
 })

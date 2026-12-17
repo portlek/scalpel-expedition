@@ -110,20 +110,22 @@ export function priceBook(entries: readonly PriceEntry[], poeVersion: 1 | 2): Pr
     const exact = byNorm.get(q)
     if (exact) best = exact
     else {
-      // The closest name within a quarter of its length. Digits must agree
-      // exactly: "(Level 19)" and "(Level 18)" are different items.
+      // The closest name within a tenth of its length, for OCR slips. No more:
+      // an item without a price would show another's ("Lesser Charging Rune"
+      // is 4 letters from "Greater Charging Rune"). Digits must agree exactly:
+      // "(Level 19)" and "(Level 18)" are different items.
+      const slips = (k: string) => Math.max(1, Math.floor(k.length / 10))
       const digits = q.replace(/\D/g, '')
       let bestD = Infinity
       for (const k of keys) {
-        if (Math.abs(k.length - q.length) > Math.max(2, q.length / 4)) continue
+        if (Math.abs(k.length - q.length) > slips(k)) continue
         if (k.replace(/\D/g, '') !== digits) continue
         const d = levenshtein(q, k)
-        if (d < bestD) {
+        if (d <= slips(k) && d < bestD) {
           bestD = d
           best = byNorm.get(k)!
         }
       }
-      if (best && bestD > Math.max(1, Math.floor(normName(best.name).length / 4))) best = null
     }
     const out = best && { name: best.name, value: best.value }
     cache.set(q, out)
