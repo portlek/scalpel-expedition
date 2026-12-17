@@ -105,6 +105,7 @@ const PLACE: Record<string, [number, number, number, number]> = {
   'runeshape6-crop': [1920, 1080, 0, 120],
   'runeshape7-crop': [1920, 1080, 0, 120],
   'runeshape8-crop': [1920, 1080, 0, 95],
+  'runeshape9-crop': [1920, 1080, 0, 95],
 }
 
 async function load(name: string): Promise<RgbaImage> {
@@ -254,6 +255,13 @@ describe('rows', () => {
     const { rows } = findList(await load('runeshape8-crop'))
     expect(rows.map((r) => r.y0).filter((y) => y < 175)).toEqual([])
     expect(rows.length).toBeGreaterThanOrEqual(3)
+  })
+
+  // In-game 2026-12-17, cropped: two rewards above a page of darker
+  // undiscovered ones, run together at the gain that suits those.
+  it('keeps rewards apart above undiscovered ones', async () => {
+    const tops = findList(await load('runeshape9-crop')).rows.map((r) => r.y0)
+    expect(tops.slice(0, 2)).toEqual([154, 201])
   })
 })
 

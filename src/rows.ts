@@ -133,9 +133,11 @@ export function findList(img: RgbaImage): { rows: Row[]; gain: number } {
   for (const { gain, rows } of found) {
     const n = rows.filter(hasTextLine).length
     const h = rows.reduce((sum, r) => sum + r.y1 - r.y0, 0)
-    // As many rows but clearly taller: the gain before saw only part of the
-    // plates, which can cut their text.
-    if (n > bestN || (n === bestN && rows.length >= best.rows.length && h > bestH * 1.15)) {
+    // The same rows but clearly taller: the gain before saw only part of the
+    // plates, which can cut their text. Other rows can be taller for being two
+    // run together.
+    const same = rows.length === best.rows.length && rows.every((r, i) => r.y0 < best.rows[i].y1 && best.rows[i].y0 < r.y1)
+    if (n > bestN || (n === bestN && (same || !best.rows.length) && h > bestH * 1.15)) {
       best = { rows, gain }
       bestN = n
       bestH = h
