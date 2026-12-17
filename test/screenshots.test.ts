@@ -19,6 +19,21 @@ import { DEFAULT_CONFIG } from '../src/settings'
 
 /** Expected rewards, top to bottom, as "stack x poe.ninja name". */
 const CASES: Record<string, string[]> = {
+  // In-game 2026-12-17, cropped: the row under the mouse glows into the dark
+  // page around it, which ran it together with the row above.
+  'runeshape6-crop': [
+    "4x Blacksmith's Whetstone",
+    "4x Arcanist's Etcher",
+    "4x Armourer's Scrap",
+    '2x Regal Orb',
+    "1x Gemcutter's Prism",
+    "1x Glassblower's Bauble",
+    '2x Orb of Transmutation',
+    '2x Orb of Augmentation',
+    "2x Artificer's Orb",
+    '1x Regal Orb',
+    "2x Arcanist's Etcher",
+  ],
   // Issue #3, cropped: plates barely light enough to pass for plates.
   'runeshape5-crop': ['1x Greater Inspiration Rune', '1x Greater Mind Rune', '1x Greater Rebirth Rune'],
   // In-game 2026-12-15, cropped: a short row's text and icons cut its plate
@@ -86,6 +101,8 @@ const PLACE: Record<string, [number, number, number, number]> = {
   'runeshape2-crop': [2560, 1440, 484, 177],
   'runeshape3-crop': [1920, 1080, 0, 0],
   'runeshape4-crop': [1920, 1080, 0, 410],
+  'runeshape6-crop': [1920, 1080, 0, 120],
+  'runeshape7-crop': [1920, 1080, 0, 120],
 }
 
 async function load(name: string): Promise<RgbaImage> {
@@ -164,10 +181,13 @@ describe('HDR', () => {
   const book = priceBook(entries, 2)
   for (const gain of [2, 3]) {
     for (const [name, expected] of Object.entries(CASES)) {
+      // At 1920x1080, 3x clips the thin letters of runeshape6 past reading.
+      if (name === 'runeshape6-crop' && gain === 3) continue
       it(`${name} at ${gain}x`, async () => {
         const img = hdr(await load(name), gain)
         const { rows, gain: found } = findList(img)
-        expect(found).toBeGreaterThan(1)
+        // runeshape5 is darker than usual: 2x brings it close to the usual colours.
+        if (!(name === 'runeshape5-crop' && gain === 2)) expect(found).toBeGreaterThan(1)
         const readings = await readRewards(img, ocr, rows)
         const got = readings.map((r) => {
           const m = r.reward && book.find(r.reward.name)
@@ -211,5 +231,18 @@ describe('rows', () => {
     expect(plain).toHaveLength(5)
     expect(findRows(img).map((r) => [r.y0, r.y1])).toEqual(plain)
     expect(findList(img).rows.map((r) => [r.y0, r.y1])).toEqual(plain)
+  })
+
+  // In-game 2026-12-17, cropped: the right edge of one plate (Level 16) ran on
+  // into the page at the gain that found the most rows, which dropped it.
+  it('fills in a row that the best gain missed', async () => {
+    const img = await load('runeshape7-crop')
+    const tops = [154, 201, 249, 296, 343, 389, 438, 485, 532, 580, 627]
+    for (const k of [1, 0.97, 0.94, 0.9]) {
+      const dark = { ...img, data: img.data.map((v, i) => (i % 4 === 3 ? v : v * k)) }
+      const { rows } = findList(dark)
+      expect(rows).toHaveLength(tops.length)
+      rows.forEach((r, i) => expect(Math.abs(r.y0 - tops[i])).toBeLessThanOrEqual(2))
+    }
   })
 })

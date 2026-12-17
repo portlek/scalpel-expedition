@@ -118,15 +118,18 @@ const bandX1 = (b: Band) => median(b.runs.map((r) => r[1]))
  *  pass for plates), then a brighter one (HDR on). */
 const GAINS = [1, 0.85, 0.7, 0.55, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5, 4, 5]
 
+/** Gains within this factor of the best one may fill in rows it missed. */
+const NEAR_GAIN = 1.35
+
 /** The reward rows, top to bottom, and the tone gain they were found at (1
  *  for the usual colours, less for a darker picture, more with HDR on): the
- *  gain that finds the most rows, and all of each. No rows when the list is
- *  not on screen. */
+ *  gain that finds the most rows, and all of each, with the rows it missed
+ *  filled in from the gains near it. No rows when the list is not on screen. */
 export function findList(img: RgbaImage): { rows: Row[]; gain: number } {
   let best = { rows: [] as Row[], gain: 1 }
   let bestH = 0
-  for (const gain of GAINS) {
-    const rows = findRows(img, gain)
+  const found = GAINS.map((gain) => ({ gain, rows: findRows(img, gain) }))
+  for (const { gain, rows } of found) {
     const h = rows.reduce((sum, r) => sum + r.y1 - r.y0, 0)
     // As many rows but clearly taller: the gain before saw only part of the
     // plates, which can cut their text.
@@ -135,7 +138,27 @@ export function findList(img: RgbaImage): { rows: Row[]; gain: number } {
       bestH = h
     }
   }
-  return best
+  const near = found.filter((f) => f.gain !== best.gain && Math.max(f.gain / best.gain, best.gain / f.gain) <= NEAR_GAIN)
+  return { rows: near.reduce((rows, f) => fillIn(rows, f.rows, img.height), best.rows), gain: best.gain }
+}
+
+/** `rows` with what `others`, the same list at another gain, has more of. The
+ *  plates of one frame are not equally bright (the list fades out at its
+ *  bottom, the row under the mouse glows), so no single gain is right for all:
+ *  a row can be missing at one, or run together with the next. */
+function fillIn(rows: Row[], others: Row[], H: number): Row[] {
+  if (!rows.length) return rows
+  const edge = median(rows.map((r) => r.x1))
+  // A row scrolled halfway out of the list shows only part of its text, or
+  // none that stands apart from the plate: it is no reward to read.
+  const textH = median(rows.map((r) => r.textY1 - r.textY0))
+  const whole = (o: Row) => o.textY1 - o.textY0 >= textH * 0.7 && o.textY1 - o.textY0 <= textH * 1.5
+  const same = others.filter((o) => Math.abs(o.x1 - edge) <= H * 0.012 && whole(o))
+  const slack = H * 0.005
+  // Two rows of the other gain inside one of ours: ours is both in one.
+  const kept = rows.filter((r) => same.filter((o) => o.y0 >= r.y0 - slack && o.y1 <= r.y1 + slack).length < 2)
+  const more = same.filter((o) => kept.every((r) => o.y1 <= r.y0 || o.y0 >= r.y1))
+  return [...kept, ...more].sort((a, b) => a.y0 - b.y0)
 }
 
 /** The reward rows, top to bottom, with the tone gain `gain` (classify).
@@ -167,14 +190,16 @@ export function findRows(img: RgbaImage, gain = 1): Row[] {
   // Bands of consecutive plate lines. Lines through a plate's text or icons
   // neither end a band nor extend it: on a short row they can cut the plate
   // lines for longer than `gap`. Only lines with next to no plate count as a
-  // break.
+  // break, and few of them do: the glow round the row under the mouse covers
+  // part of the dark page between it and its neighbours.
+  const maxMiss = Math.max(2, Math.round(H * 0.0035))
   const bands: Band[] = []
   let cur: Band | null = null
   let miss = 0
   for (let y = 0; y < H; y++) {
     const r = runs[y]
     if (r) {
-      if (cur && miss <= gap) {
+      if (cur && miss <= maxMiss) {
         cur.y1 = y + 1
         cur.runs.push(r)
       } else {
